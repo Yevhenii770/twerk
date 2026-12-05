@@ -47,7 +47,7 @@ export function buildFollowup(d: FollowupInput): { subject: string; html: string
   // One template only (owner, 2026-11-26). The weekday always comes from the live schedule, so
   // after a schedule change it simply names the new day.
   const subject = `Thanks for coming, ${d.firstName.trim() || 'friend'}! Same time next ${weekday(d.next.date)}?`
-  const bookUrl = `${d.siteUrl}/book?session=${d.next.id}`
+  const bookUrl = `${d.siteUrl}/book?session=${d.next.id}&from=email-followup`
   const nextBlock = `<p style="font-size:16px"><b>Next class:</b> ${label} — ${shortDate(d.next.date)}, ${clock(d.next.startTime)} – ${clock(d.next.endTime)}</p>
         <p><b>Where:</b> ${esc(d.address)}</p>
         <p style="margin-top:20px"><a href="${bookUrl}" style="display:inline-block;background:#E8167A;color:#fff;text-decoration:none;padding:12px 22px;font-size:12px;letter-spacing:.12em;text-transform:uppercase">Save my spot · $${d.next.price}</a></p>
@@ -58,8 +58,8 @@ export function buildFollowup(d: FollowupInput): { subject: string; html: string
         <h2>Thanks for dancing with us, ${name}!</h2>
         <p>Hope you had fun at ${label} ${whenAttended(d.attended, d.today)}. The best way to get better fast is to come every week.</p>
         ${nextBlock}
-        <p style="font-size:14px;margin-top:20px"><b>Bring a friend</b> — it's more fun together. Just forward this email, or send them <a href="${d.siteUrl}/book?class=${d.classType}" style="color:#E8167A">this link</a>.</p>
-        <p style="color:#666;font-size:13px">Planning to come every week? Check out the <a href="${d.siteUrl}/book?class=${d.classType}" style="color:#C9A96E">Monthly Pass</a>.</p>
+        <p style="font-size:14px;margin-top:20px"><b>Bring a friend</b> — it's more fun together. Just forward this email, or send them <a href="${d.siteUrl}/book?class=${d.classType}&from=email-friend" style="color:#E8167A">this link</a>.</p>
+        <p style="color:#666;font-size:13px">Planning to come every week? Check out the <a href="${d.siteUrl}/book?class=${d.classType}&from=email-followup" style="color:#C9A96E">Monthly Pass</a>.</p>
         <p style="color:#666;font-size:13px;margin-top:24px">See you on the floor,<br>Bounce Lab</p>
       </div>`
   return { subject, html }

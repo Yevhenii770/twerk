@@ -13,6 +13,15 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   failed: { bg: '#F8D7DA', color: '#721C24' },
 }
 
+const SOURCE_LABELS: Record<string, string> = {
+  'email-followup': 'thank-you email (came back)',
+  'email-friend': 'friend’s link in the thank-you email',
+}
+function sourceLabel(src: string) {
+  if (src.startsWith('guide-')) return `guide “${src.slice(6).replace(/-/g, ' ')}”`
+  return SOURCE_LABELS[src] ?? src
+}
+
 export default function AttendeeRow({ booking }: { booking: Booking }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -64,7 +73,7 @@ export default function AttendeeRow({ booking }: { booking: Booking }) {
           {booking.attended && <span style={{ marginLeft: 6, fontSize: 11, color: '#2E7D32' }}>✓ Attended</span>}
         </p>
         <p style={{ fontSize: 11, color: '#666', margin: '2px 0 0' }}>{booking.email} · {booking.phone}</p>
-        {booking.source && <p style={{ fontSize: 11, color: '#AD1457', margin: '2px 0 0' }}>From: {booking.source.startsWith('guide-') ? `guide “${booking.source.slice(6).replace(/-/g, ' ')}”` : booking.source}</p>}
+        {booking.source && <p style={{ fontSize: 11, color: '#AD1457', margin: '2px 0 0' }}>From: {sourceLabel(booking.source)}</p>}
         {booking.notes && <p style={{ fontSize: 11, color: '#888', margin: '2px 0 0', fontStyle: 'italic' }}>&ldquo;{booking.notes}&rdquo;</p>}
       </div>
 
