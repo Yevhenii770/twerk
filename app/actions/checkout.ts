@@ -27,6 +27,12 @@ import { checkoutBlockReason, afterDecline, normEmail, normPhone, LIMITS } from 
 import { verifyTurnstile } from "@/lib/turnstile";
 import crypto from "crypto";
 
+/** "?from=" tag → safe short label; never blocks a payment (bad input just becomes null). */
+function cleanSource(s?: string): string | null {
+  const v = (s ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 80);
+  return v || null;
+}
+
 const CheckoutSchema = z.object({
   sessionId: z.number().int().positive(),
   firstName: z.string().trim().min(1, "First name is required").max(60),
@@ -34,6 +40,7 @@ const CheckoutSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(120),
   phone: z.string().trim().regex(/^[\d\s\-+()]{10,}$/, "Enter a valid phone number"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+  source: z.string().max(200).optional(),
   sourceId: z.string().min(1),
   idempotencyKey: z.string().uuid(),
   turnstileToken: z.string().max(4096).optional(),
@@ -160,6 +167,7 @@ async function createPaidBookingImpl(input: CheckoutInput): Promise<CheckoutResu
     email: data.email,
     phone: data.phone,
     notes: data.notes || null,
+    source: cleanSource(data.source),
     classType: session.classType,
     bookingType: "dropin",
     date: session.date,
@@ -225,6 +233,7 @@ const MonthlyCheckoutSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(120),
   phone: z.string().trim().regex(/^[\d\s\-+()]{10,}$/, "Enter a valid phone number"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+  source: z.string().max(200).optional(),
   sourceId: z.string().min(1),
   idempotencyKey: z.string().uuid(),
   turnstileToken: z.string().max(4096).optional(),
@@ -361,6 +370,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
       email: data.email,
       phone: data.phone,
       notes: data.notes || null,
+      source: cleanSource(data.source),
       classType: s.classType,
       bookingType: "monthly",
       date: s.date,

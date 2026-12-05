@@ -74,7 +74,7 @@ export default async function GuidePage({ params }: Props) {
             <p style={{ margin: '6px 0 12px' }}>
               Beginner {cls.label.toLowerCase()} class{sched && <> every <strong>{formatSlot(sched)}</strong></>} at {address}. ${price.dropin} drop-in, no experience needed.
             </p>
-            <Link href={cls.bookUrl} style={{ fontWeight: 600 }}>Book your first class →</Link>
+            <Link href={`${cls.bookUrl}&from=guide-${g.slug}`} style={{ fontWeight: 600 }}>Book your first class →</Link>
           </aside>
         ))}
         {g.blocks.map(b => (
@@ -93,7 +93,7 @@ export default async function GuidePage({ params }: Props) {
               {sched && <> — every <strong>{formatSlot(sched)}</strong></>}. Drop-in ${price.dropin}, no experience needed.
             </p>
             <p style={{ marginTop: 28 }}>
-              <Link href={cls.bookUrl} className="btn-price" style={{ display: 'inline-block', width: 'auto', padding: '16px 40px', color: 'white' }}>Book {cls.label}</Link>
+              <Link href={`${cls.bookUrl}&from=guide-${g.slug}`} className="btn-price" style={{ display: 'inline-block', width: 'auto', padding: '16px 40px', color: 'white' }}>Book {cls.label}</Link>
             </p>
           </section>
         ))}

@@ -64,6 +64,7 @@ export default function AttendeeRow({ booking }: { booking: Booking }) {
           {booking.attended && <span style={{ marginLeft: 6, fontSize: 11, color: '#2E7D32' }}>✓ Attended</span>}
         </p>
         <p style={{ fontSize: 11, color: '#666', margin: '2px 0 0' }}>{booking.email} · {booking.phone}</p>
+        {booking.source && <p style={{ fontSize: 11, color: '#AD1457', margin: '2px 0 0' }}>From: {booking.source.startsWith('guide-') ? `guide “${booking.source.slice(6).replace(/-/g, ' ')}”` : booking.source}</p>}
         {booking.notes && <p style={{ fontSize: 11, color: '#888', margin: '2px 0 0', fontStyle: 'italic' }}>&ldquo;{booking.notes}&rdquo;</p>}
       </div>
 

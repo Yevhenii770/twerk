@@ -80,6 +80,15 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
     return bookable.find(s => String(s.id) === paramSession) ?? null
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // ?from=<tag> (guide boxes, QR sign, Instagram…): kept for this tab so it survives class/date
+  // changes, and saved on the booking so the admin sees where the student came from.
+  const [source] = useState<string | undefined>(() => {
+    const fromUrl = searchParams.get('from') || undefined
+    try {
+      if (fromUrl) sessionStorage.setItem('bl_from', fromUrl)
+      return fromUrl ?? sessionStorage.getItem('bl_from') ?? undefined
+    } catch { return fromUrl }
+  })
   const paramClass = (presetSession?.classType ?? searchParams.get('class')) as ClassId | null
   const hasPresetClass = Boolean(paramClass && CLASS_IDS.includes(paramClass))
 
@@ -292,6 +301,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             email: email.trim(),
             phone: `+1 ${phoneDisplay}`,
             notes: notes.trim() || undefined,
+            source,
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
             turnstileToken: turnstileToken.current || undefined,
@@ -303,6 +313,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             email: email.trim(),
             phone: `+1 ${phoneDisplay}`,
             notes: notes.trim() || undefined,
+            source,
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
             turnstileToken: turnstileToken.current || undefined,

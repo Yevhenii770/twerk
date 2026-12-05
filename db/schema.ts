@@ -117,6 +117,7 @@ export const bookings = pgTable("bookings", {
   attended:         boolean("attended"),
   reminderSentAt:   timestamp("reminder_sent_at", { mode: "date" }), // day-before reminder email sent
   followupSentAt:   timestamp("followup_sent_at", { mode: "date" }), // "thanks for your first class" email handled (sent or skipped)
+  source:           text("source"), // where the booking came from: ?from= on the link (e.g. "guide-how-to-twerk-for-beginners")
 });
 
 // Leads from visitors who like a class but can't make its current scheduled time.
