@@ -15,6 +15,8 @@ export type Guide = {
   classSlug: 'twerk' | 'high-heels' | 'both'
   published: string
   intro: string
+  /** Show the "In Portland? Learn it in person" box right after the intro (guides read nationwide). */
+  localBox?: boolean
   blocks: GuideBlock[]
 }
 
@@ -251,6 +253,7 @@ export const GUIDES: Guide[] = [
     description: 'Learn to twerk from zero: the stance, the basic hip pop, the bounce, the wine and a simple combo, plus the most common beginner mistakes. Step-by-step guide from a Portland twerk studio.',
     classSlug: 'twerk',
     published: '2026-11-27',
+    localBox: true,
     intro: "Twerking looks like it's all in the booty, but the secret is your stance, your knees and your lower back. Here are the five basic moves we start every beginner with at bounce lab in Portland. Put on a song, stand in front of a mirror and try them slowly first.",
     blocks: [
       {
@@ -374,6 +377,7 @@ export const GUIDES: Guide[] = [
     description: 'Is twerk real exercise? Which muscles twerking works, how it compares to a gym leg day, how sore you will be and how often to train. Straight answers from a Portland twerk studio.',
     classSlug: 'twerk',
     published: '2026-11-27',
+    localBox: true,
     intro: "People come to twerk class for the fun and are surprised by how hard it is. Yes, twerking is a real workout. Here's what it actually trains, how it feels and how to get the most out of it.",
     blocks: [
       {

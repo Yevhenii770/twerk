@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { GUIDES, GUIDE_BY_SLUG } from '@/lib/guides'
 import { CLASS_STATIC, SLUG_TO_ID, classPrices, formatSlot } from '@/lib/classes'
 import { getSchedule, getClassSettings } from '@/lib/dal'
+import { classAddress } from '@/lib/studio'
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -38,6 +39,7 @@ export default async function GuidePage({ params }: Props) {
       cls: CLASS_STATIC[id],
       sched: schedule.find(s => s.classType === id),
       price: classPrices(id, classSettings),
+      address: classAddress(id, classSettings),
     }
   })
   const eyebrow = ctas.map(c => c.cls.label).join(' & ')
@@ -65,6 +67,16 @@ export default async function GuidePage({ params }: Props) {
       </div>
       <div className="legal-content">
         <p>{g.intro}</p>
+
+        {g.localBox && ctas.map(({ slug, cls, sched, price, address }) => (
+          <aside key={`local-${slug}`} style={{ borderLeft: '3px solid var(--pink)', background: '#FBF3F6', padding: '18px 22px', margin: '28px 0' }}>
+            <p style={{ margin: 0, fontWeight: 600, color: 'var(--dark)' }}>In Portland? Learn it in person.</p>
+            <p style={{ margin: '6px 0 12px' }}>
+              Beginner {cls.label.toLowerCase()} class{sched && <> every <strong>{formatSlot(sched)}</strong></>} at {address}. ${price.dropin} drop-in, no experience needed.
+            </p>
+            <Link href={cls.bookUrl} style={{ fontWeight: 600 }}>Book your first class →</Link>
+          </aside>
+        ))}
         {g.blocks.map(b => (
           <section key={b.h2}>
             <h2>{b.h2}</h2>
