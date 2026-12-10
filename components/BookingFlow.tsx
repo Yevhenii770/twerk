@@ -102,6 +102,8 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
   const [phone, setPhone] = useState('')
   const [phoneDisplay, setPhoneDisplay] = useState('')
   const [notes, setNotes] = useState('')
+  const [heard, setHeard] = useState('')
+  const [heardOther, setHeardOther] = useState('')
   const [detailsError, setDetailsError] = useState<string | null>(null)
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [paying, setPaying] = useState(false)
@@ -301,6 +303,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             email: email.trim(),
             phone: `+1 ${phoneDisplay}`,
             notes: notes.trim() || undefined,
+            heardFrom: (heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard) || undefined,
             source,
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
@@ -313,6 +316,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             email: email.trim(),
             phone: `+1 ${phoneDisplay}`,
             notes: notes.trim() || undefined,
+            heardFrom: (heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard) || undefined,
             source,
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
@@ -494,6 +498,16 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             <div>
               <label style={labelStyle}>Phone number</label>
               <input type="tel" placeholder="(555) 123-4567" value={phoneDisplay} onChange={e => handlePhoneChange(e.target.value)} style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>How did you hear about us? (optional)</label>
+              <select value={heard} onChange={e => setHeard(e.target.value)} style={{ ...inputStyle, color: heard ? 'var(--dark)' : 'var(--mid)' }}>
+                <option value="">Choose one</option>
+                {HEARD_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+              {heard === 'Other' && (
+                <input value={heardOther} onChange={e => setHeardOther(e.target.value)} placeholder="Where did you find us?" maxLength={80} style={{ ...inputStyle, marginTop: 8 }} />
+              )}
             </div>
             <div>
               <label style={labelStyle}>Notes (optional)</label>
@@ -788,6 +802,7 @@ function InputField({ label, value, onChange, placeholder, type = 'text' }: {
   )
 }
 
+const HEARD_OPTIONS = ['Google search', 'Google Maps', 'Instagram', 'TikTok', 'ChatGPT or another AI', 'A friend', 'Yelp', 'Walked by the studio', 'Other']
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--mid)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 6 }
 // 16px avoids iOS Safari's auto-zoom-on-focus behavior for inputs below that size.
 const inputStyle: React.CSSProperties = { width: '100%', padding: '14px 16px', border: '1px solid var(--border)', outline: 'none', fontFamily: 'inherit', fontSize: 16, color: 'var(--dark)', background: '#fff', boxSizing: 'border-box' }
