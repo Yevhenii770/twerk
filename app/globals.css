@@ -802,4 +802,6 @@ section[id] { scroll-margin-top: 80px; }
 @media (max-width: 900px) {
   .cls-inside { padding: 52px 0 48px; }
   .cls-inside-head { padding: 0 28px; }
+  .cls-gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 28px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .cls-gallery-tile { flex: 0 0 62%; scroll-snap-align: start; }
 }
