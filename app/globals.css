@@ -792,3 +792,14 @@ section[id] { scroll-margin-top: 80px; }
 
 /* Room for the phone sticky Book bar */
 @media (max-width: 768px) { .marketing-root { padding-bottom: 72px; } }
+
+/* Real-class photos & clips (class pages) */
+.cls-inside { background: var(--cream); padding: 72px 72px 64px; border-bottom: 1px solid var(--border); }
+.cls-inside-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 28px; flex-wrap: wrap; }
+.cls-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.cls-gallery-tile { margin: 0; aspect-ratio: 3 / 4; overflow: hidden; background: #1a1016; }
+.cls-gallery-tile img, .cls-gallery-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (max-width: 900px) {
+  .cls-inside { padding: 52px 0 48px; }
+  .cls-inside-head { padding: 0 28px; }
+}

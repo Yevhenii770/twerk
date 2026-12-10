@@ -9,6 +9,7 @@ import TrackedLink from '@/components/TrackedLink'
 import TrackPageView from '@/components/TrackPageView'
 import ScheduleInterestForm from '@/components/ScheduleInterestForm'
 import InstagramLink from '@/components/InstagramLink'
+import ClassGallery, { type GalleryItem } from '@/components/ClassGallery'
 import { GUIDES } from '@/lib/guides'
 import { MAIN_POSTAL_ADDRESS, classAddress, directionsUrl } from '@/lib/studio'
 import { getUpcomingClosures, closureNotice } from '@/lib/closures'
@@ -23,6 +24,16 @@ const CTA_VERB: Record<ClassId, string> = {
 const CLASS_KEYWORDS: Record<ClassId, string[]> = {
   twerk: ['twerk'],
   highheels: ['heel'],
+}
+
+// Real photos/clips from our classes (owner's own, Dec 2026). Only Twerk has them so far.
+const INSIDE: Partial<Record<ClassId, GalleryItem[]>> = {
+  twerk: [
+    { type: 'video', src: '/studio/class-1076.mp4', poster: '/studio/class-1076-poster.jpg', alt: 'Twerk class dancing together in front of the mirror' },
+    { type: 'photo', src: '/studio/class-0984.jpg', alt: 'Instructor Iryna showing a twerk move to the class' },
+    { type: 'video', src: '/studio/class-1075.mp4', poster: '/studio/class-1075-poster.jpg', alt: 'Students practicing the twerk stance' },
+    { type: 'photo', src: '/studio/class-1088.jpg', alt: 'Beginner twerk class in Portland' },
+  ],
 }
 
 type Props = { params: Promise<{ slug: string }> }
@@ -182,6 +193,21 @@ export default async function ClassPage({ params }: Props) {
           <p className="mk-trust mk-trust--dark">{TRUST_LINE}</p>
         </div>
       </section>
+
+      {INSIDE[classId] && (
+        <section className="cls-inside">
+          <div className="cls-inside-head">
+            <div>
+              <p className="mk-eyebrow">Inside a real class</p>
+              <h2 className="mk-section-title" style={{ margin: 0 }}>This is what {cls.label.toLowerCase()} class looks like</h2>
+            </div>
+            <TrackedLink href={bookHref} className="btn-outline-dark" event="book_cta_clicked" params={{ class_slug: slug, class_name: cls.label, placement: 'gallery' }}>
+              Book your first class →
+            </TrackedLink>
+          </div>
+          <ClassGallery items={INSIDE[classId]!} />
+        </section>
+      )}
 
       {/* CONTENT + SIDEBAR */}
       <section className="cls-content">
