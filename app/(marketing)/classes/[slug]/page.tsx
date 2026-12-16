@@ -1,3 +1,4 @@
+import { preload } from 'react-dom'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -109,6 +110,7 @@ export default async function ClassPage({ params }: Props) {
   const sched = schedule.find(s => s.classType === classId)
   const dayName = sched ? DAY_NAMES[sched.dayOfWeek] : ''
   const photo = photoPositions[classId]?.photoUrl ?? cls.photo
+  preload(photo, { as: 'image', fetchPriority: 'high' })
   const photoPos = photoPositions[classId]?.photoPosition ?? '50% 50%'
   const texts = photoPositions[classId]?.modalTexts ?? cls.modalTexts
   const prices = classPrices(classId, photoPositions)
@@ -182,7 +184,7 @@ export default async function ClassPage({ params }: Props) {
       {/* HERO */}
       <section className="cls-hero">
         <div className="cls-hero-img">
-          <img src={photo} alt={`${cls.label} class Portland Oregon`} style={{ objectPosition: photoPos }} />
+          <img src={photo} alt={`${cls.label} class Portland Oregon`} style={{ objectPosition: photoPos }} fetchPriority="high" decoding="async" />
         </div>
         <div className="cls-hero-overlay" />
         <div className="cls-hero-content">

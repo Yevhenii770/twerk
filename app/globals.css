@@ -829,3 +829,9 @@ section[id] { scroll-margin-top: 80px; }
   .mk-reviews-grid::-webkit-scrollbar { display: none; }
   .mk-review-card { flex: 0 0 82%; scroll-snap-align: start; }
 }
+
+/* Phones: fixed 2-line class title so the fallback font and Cormorant wrap the same (no layout jump when the web font arrives) */
+@media (max-width: 560px) {
+  .cls-hero-title { font-size: 38px; }
+  .cls-hero-title span { display: block; }
+}

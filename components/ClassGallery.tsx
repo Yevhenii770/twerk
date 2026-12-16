@@ -15,7 +15,7 @@ function Clip({ item }: { item: GalleryItem }) {
     io.observe(v)
     return () => io.disconnect()
   }, [])
-  return <video ref={ref} src={item.src} poster={item.poster} muted loop playsInline preload="metadata" aria-label={item.alt} />
+  return <video ref={ref} src={item.src} poster={item.poster} muted loop playsInline preload="none" aria-label={item.alt} />
 }
 
 export default function ClassGallery({ items }: { items: GalleryItem[] }) {
