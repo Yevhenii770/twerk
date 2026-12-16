@@ -805,3 +805,9 @@ section[id] { scroll-margin-top: 80px; }
   .cls-gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 28px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .cls-gallery-tile { flex: 0 0 62%; scroll-snap-align: start; }
 }
+.cls-first { margin: 8px 0 32px; padding: 24px 28px; background: #fff; border-left: 3px solid var(--pink); }
+.cls-first-title { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--dark); margin: 0 0 12px; }
+.cls-first ol { margin: 0 0 14px; padding-left: 20px; }
+.cls-first li { font-size: 15px; line-height: 1.6; color: var(--dark); margin-bottom: 4px; }
+.cls-first-bring { font-size: 14px; color: var(--mid); margin: 0; }
+.cls-first-bring a { color: var(--pink); text-decoration: none; margin-left: 4px; }

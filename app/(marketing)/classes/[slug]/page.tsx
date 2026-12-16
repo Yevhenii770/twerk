@@ -36,6 +36,22 @@ const INSIDE: Partial<Record<ClassId, GalleryItem[]>> = {
   ],
 }
 
+// Concrete "what happens" list under the About text (the About text itself is Iryna's, edited in admin).
+// Facts match the beginner guides; no times or group sizes here.
+const FIRST_CLASS: Partial<Record<ClassId, { steps: string[]; bring: string; guide: string }>> = {
+  twerk: {
+    steps: [
+      'Arrive 5–10 minutes early and tell Iryna it’s your first class.',
+      'Warm-up for hips, knees, lower back and glutes.',
+      'Technique: hip isolations, pelvic tilts and the basic bounce, broken down slowly.',
+      'A short combo to music, so you leave with something you can actually dance.',
+      'Cool-down and stretch.',
+    ],
+    bring: 'shorts or leggings, sneakers, water. Knee pads are optional.',
+    guide: '/guides/what-to-wear-to-twerk-class',
+  },
+}
+
 type Props = { params: Promise<{ slug: string }> }
 
 // Titles target the queries Search Console shows for each page ("twerk dance classes",
@@ -217,6 +233,15 @@ export default async function ClassPage({ params }: Props) {
           {texts.map((t, i) => (
             <p key={i} className="mk-section-body" style={{ marginBottom: 20 }}>{t}</p>
           ))}
+          {FIRST_CLASS[classId] && (
+            <div className="cls-first">
+              <p className="cls-first-title">Your first class, step by step</p>
+              <ol>
+                {FIRST_CLASS[classId]!.steps.map(st => <li key={st}>{st}</li>)}
+              </ol>
+              <p className="cls-first-bring"><strong>Bring:</strong> {FIRST_CLASS[classId]!.bring} <Link href={FIRST_CLASS[classId]!.guide}>What to wear →</Link></p>
+            </div>
+          )}
           <TrackedLink href={bookHref} className="btn-outline-dark" style={{ marginTop: 12 }} event="book_cta_clicked" params={{ class_slug: slug, class_name: cls.label, placement: 'content' }}>
             Book {cls.label} →
           </TrackedLink>
