@@ -72,7 +72,7 @@ export default async function GuidePage({ params }: Props) {
           <aside key={`local-${slug}`} style={{ borderLeft: '3px solid var(--pink)', background: '#FBF3F6', padding: '18px 22px', margin: '28px 0' }}>
             <p style={{ margin: 0, fontWeight: 600, color: 'var(--dark)' }}>In Portland? Learn it in person.</p>
             <p style={{ margin: '6px 0 12px' }}>
-              Beginner {cls.label.toLowerCase()} class{sched && <> every <strong>{formatSlot(sched)}</strong></>} at {address}. ${price.dropin} drop-in, no experience needed.
+              Our beginner <Link href={`/classes/${slug}`}>{cls.label.toLowerCase()} classes in Portland</Link> run{sched && <> every <strong>{formatSlot(sched)}</strong></>} at {address}. ${price.dropin} drop-in, no experience needed.
             </p>
             <Link href={`${cls.bookUrl}&from=guide-${g.slug}`} style={{ fontWeight: 600 }}>Book your first class →</Link>
           </aside>

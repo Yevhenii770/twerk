@@ -58,7 +58,7 @@ type Props = { params: Promise<{ slug: string }> }
 // "heels dance class", "heels class portland"); the layout template appends " | bounce lab".
 const META: Record<string, { title: string; lead: string; keywords: string }> = {
   twerk: {
-    title: 'Twerk Dance Classes in Portland, OR — Beginners Welcome',
+    title: 'Twerk Classes in Portland, OR — Beginner Twerk Dance Class',
     lead: 'Beginner-friendly twerk dance classes in Portland, OR',
     keywords: 'twerk dance classes Portland, twerk classes near me, twerk class Portland Oregon, beginner twerk class, twerk lessons Portland',
   },
