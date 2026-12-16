@@ -8,11 +8,11 @@ import InstaVideo from '@/components/InstaVideo'
 import InstagramLink from '@/components/InstagramLink'
 import { getSchedule, getClassSettings } from '@/lib/dal'
 import type { Metadata } from 'next'
-import { DAY_SHORT, describeSchedule, startingPrices } from '@/lib/classes'
+import { DAY_SHORT, describeSchedule, startingPrices, MONTHLY_PASS_SESSION_COUNT } from '@/lib/classes'
 import { getGoogleReviews } from '@/lib/reviews'
 import { homeFaqs, faqSchema } from '@/lib/seoContent'
 import { MAIN_POSTAL_ADDRESS, classAddress } from '@/lib/studio'
-import { TRUST_LINE } from '@/lib/nextSessions'
+import { getUpcomingClosures, closureNotice } from '@/lib/closures'
 
 export async function generateMetadata(): Promise<Metadata> {
   const [schedule, classSettings] = await Promise.all([getSchedule(), getClassSettings()])
@@ -21,7 +21,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     description,
     alternates: { canonical: 'https://bounce-lab.com' },
-    openGraph: { description },
+    openGraph: {
+      description,
+      url: 'https://bounce-lab.com',
+      images: [{ url: '/og-image-v2.jpg', width: 1200, height: 630, alt: 'bounce lab Dance Studio Portland Oregon' }],
+    },
   }
 }
 
@@ -51,7 +55,7 @@ const instaOverlay = (
 )
 
 export default async function HomePage() {
-  const [instaPosts, schedule, photoPositions, reviewsData] = await Promise.all([fetchInstagramPosts(), getSchedule(), getClassSettings(), getGoogleReviews()])
+  const [instaPosts, schedule, photoPositions, reviewsData, closureList] = await Promise.all([fetchInstagramPosts(), getSchedule(), getClassSettings(), getGoogleReviews(), getUpcomingClosures()])
   const { reviews, rating: googleRating, totalCount: googleReviewCount } = reviewsData
   const scheduleDays = [...schedule].sort((a, b) => a.dayOfWeek - b.dayOfWeek).map(s => DAY_SHORT[s.dayOfWeek]).join(' · ')
   const prices = startingPrices(photoPositions)
@@ -116,7 +120,13 @@ export default async function HomePage() {
             <Link href="/book" className="btn-hero-primary">Book a Class</Link>
             <Link href="#classes" className="btn-hero-outline">See Classes</Link>
           </div>
-          <p className="mk-trust mk-trust--dark">{TRUST_LINE}</p>
+          <p className="mk-trust mk-trust--dark">
+            {googleRating > 0 && <>★ {googleRating.toFixed(1)} on Google ({googleReviewCount} reviews) · </>}
+            Drop-in ${prices.dropin} · Free cancellation up to 24h before
+          </p>
+          {closureList.map(c => (
+            <p key={c.id} className="mk-hero-closure">🌴 {closureNotice(c)}</p>
+          ))}
         </div>
         <div className="mk-scroll-hint">
           <span className="mk-scroll-line" />
@@ -272,7 +282,7 @@ export default async function HomePage() {
                   <span className="popt-num">{prices.monthly}</span>
                   <span className="popt-per">/ month</span>
                 </div>
-                <span className="popt-note">Valid for 5 weeks from the purchase date. Use your pass for any classes on the schedule.</span>
+                <span className="popt-note">{MONTHLY_PASS_SESSION_COUNT} classes. Valid for 5 weeks from the purchase date. Use your pass for any classes on the schedule.</span>
               </div>
             </div>
             <Link href="/book" className="btn-price">Book a Class</Link>

@@ -58,6 +58,7 @@ function Footer({ schedule, addresses }: { schedule: ClassSchedule[]; addresses:
           <Link href="/bachelorette-dance-class-portland" className="mk-foot-link">Bachelorette &amp; Girls&apos; Night</Link>
           <Link href="/instructor" className="mk-foot-link">Meet Your Instructor</Link>
           <Link href="/dance-classes-portland" className="mk-foot-link">Dance Classes for Beginners</Link>
+          <p className="mk-foot-title" style={{ marginTop: 24 }}>Beginner Guides</p>
           {GUIDES.map(g => (
             <Link key={g.slug} href={`/guides/${g.slug}`} className="mk-foot-link">{g.title}</Link>
           ))}

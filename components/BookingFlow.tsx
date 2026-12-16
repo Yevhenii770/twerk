@@ -7,7 +7,7 @@ import { CLASS_STATIC, CLASS_IDS, ID_TO_SLUG, MONTHLY_PASS_SESSION_COUNT, nextBo
 import { createPaidBooking, createPaidMonthlyBooking } from '@/app/actions/checkout'
 import { squareWebPaymentsSdkUrl, squareApplicationId, squareLocationIdPublic } from '@/lib/square-client'
 import { track } from '@/lib/analytics'
-import { classAddress } from '@/lib/studio'
+import { classAddress, passSwapNote } from '@/lib/studio'
 import { purchaseEventId } from '@/lib/metaEventId'
 import ContactForm from '@/components/ContactForm'
 import { TRUST_LINE } from '@/lib/nextFormat'
@@ -476,6 +476,9 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
                   </div>
                 </div>
               ))}
+              <p style={{ fontSize: 12, color: 'var(--mid)', marginTop: 4, lineHeight: 1.5 }}>
+                {passSwapNote(CLASS_IDS.filter(id => id !== classType).map(id => CLASS_STATIC[id].label).join(' or '))}
+              </p>
             </div>
           ) : (
             <p style={{ fontSize: 13, color: 'var(--pink)' }}>Monthly Pass isn&apos;t available for this class right now — please choose Drop-in or contact us.</p>

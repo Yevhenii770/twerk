@@ -56,3 +56,12 @@ export const MAIN_POSTAL_ADDRESS = postalAddress(MAIN_ADDRESS)
 export function street(address: string): string {
   return address.split(',')[0].trim()
 }
+
+export const STUDIO_PHONE = '(503) 422-0858'
+
+/** Monthly Pass: online checkout books the next 4 dates of ONE class, but the studio lets pass
+ * holders swap dates or move to the other class (same price) — owner policy 2026-12-15. Shown on
+ * the booking step, the confirmation page and the confirmation email. */
+export function passSwapNote(otherClassLabel: string): string {
+  return `Can't make one of these dates, or want to switch some to ${otherClassLabel}? Just text us at ${STUDIO_PHONE}: your pass works for any class on the schedule.`
+}

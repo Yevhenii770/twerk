@@ -207,6 +207,9 @@ export default async function ClassPage({ params }: Props) {
               : <>{dayName} · {sched?.timeDisplay} · {isBeginnerFriendly ? 'Beginner Friendly' : cls.level}</>}
           </p>
           <p className="mk-trust mk-trust--dark">{TRUST_LINE}</p>
+          {breaks.map(c => (
+            <p key={c.id} className="mk-hero-closure" style={{ textAlign: 'left' }}>🌴 {closureNotice(c)}</p>
+          ))}
         </div>
       </section>
 

@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 import { buildGoogleCalendarUrl } from "@/lib/calendar";
-import { directionsUrl } from "@/lib/studio";
+import { directionsUrl, passSwapNote } from "@/lib/studio";
 
 const FROM = process.env.EMAIL_FROM || "bounce lab <booking@bounce-lab.com>";
 const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL;
@@ -119,6 +119,7 @@ export async function sendMonthlyPassConfirmationEmail(data: MonthlyPassEmailDat
         <tr><td style="padding:6px 0;color:#666">Reference</td><td style="padding:6px 0;font-weight:600">#${data.bookingId}</td></tr>
       </table>
       <p><a href="${directionsUrl(data.address)}" style="color:#C9A96E">Get Directions</a></p>
+      <p style="color:#444;font-size:14px">${escapeHtml(passSwapNote(Object.entries(CLASS_LABELS).filter(([id]) => id !== data.classType).map(([, l]) => l).join(" or ")))}</p>
       <p><a href="${manageUrl}" style="color:#C9A96E">Manage your pass</a></p>
       <p style="color:#666;font-size:13px">Need to cancel or have a question? Reply to this email or contact us through the site.</p>
     </div>

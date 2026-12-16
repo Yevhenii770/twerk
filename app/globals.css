@@ -560,7 +560,7 @@ section[id] { scroll-margin-top: 80px; }
 
 /* ─── CLASS LANDING PAGES ─── */
 .cls-hero {
-  position: relative; height: 78vh; min-height: 500px;
+  position: relative; min-height: max(78vh, 500px); padding-top: 120px;
   display: flex; align-items: flex-end; overflow: hidden;
 }
 .cls-hero-img { position: absolute; inset: 0; }
@@ -811,3 +811,21 @@ section[id] { scroll-margin-top: 80px; }
 .cls-first li { font-size: 15px; line-height: 1.6; color: var(--dark); margin-bottom: 4px; }
 .cls-first-bring { font-size: 14px; color: var(--mid); margin: 0; }
 .cls-first-bring a { color: var(--pink); text-decoration: none; margin-left: 4px; }
+
+/* Hero holiday/closure note (live from admin closures) */
+.mk-hero-closure { margin-top: 12px; font-size: 13px; font-weight: 600; color: #FF7BB5; }
+
+/* /book header */
+.book-head { border-bottom: 1px solid var(--border); padding: 52px 72px 40px; }
+.book-head-trust { margin-top: 10px; font-size: 12px; letter-spacing: 0.04em; color: var(--mid); }
+
+@media (max-width: 900px) {
+  .book-head { padding: 56px 24px 28px; }
+  /* Reviews: swipeable row instead of a tall stack of 5 cards */
+  .mk-reviews-grid {
+    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px;
+    margin: 0 -28px; padding: 0 28px 8px; scrollbar-width: none;
+  }
+  .mk-reviews-grid::-webkit-scrollbar { display: none; }
+  .mk-review-card { flex: 0 0 82%; scroll-snap-align: start; }
+}

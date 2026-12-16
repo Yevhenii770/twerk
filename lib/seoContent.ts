@@ -72,16 +72,6 @@ export const CLASS_SEO: Record<ClassId, ClassSeo> = {
         ],
       },
       {
-        heading: 'What to Expect in Your First Twerk Class',
-        paragraphs: ['Come 5–10 minutes early so we can say hi and show you where to put your things. A typical class looks like this:'],
-        bullets: [
-          'Warm-up for the hips, knees and lower back — twerk is a full-body workout, so we prepare properly.',
-          'Technique: isolations and bounce drills, broken down slowly with options for every level.',
-          'Choreography: a short combination that puts the technique to music.',
-          'Cool-down and stretch for the hips and glutes.',
-        ],
-      },
-      {
         heading: 'What to Wear to Twerk Class',
         paragraphs: [
           'Wear shorts, leggings or loose pants that let your glutes move freely — avoid shapewear or very tight compression. Sneakers or bare feet/socks both work. Bring water and, if you like, knee pads for the floor work.',

@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { getBookingByToken } from '@/app/actions/manageBooking'
 import { buildGoogleCalendarUrl } from '@/lib/calendar'
 import { getClassSettings } from '@/lib/dal'
-import { classAddress, directionsUrl } from '@/lib/studio'
+import { classAddress, directionsUrl, passSwapNote } from '@/lib/studio'
 import ManageBookingActions from '@/components/ManageBookingActions'
 
 export const metadata: Metadata = { robots: { index: false, follow: false } }
@@ -113,6 +113,11 @@ export default async function ManageBookingPage({
                 </div>
               )
             })}
+            {hasPaidBooking && (
+              <p style={{ fontSize: 12, color: 'var(--mid)', marginTop: 12, lineHeight: 1.5 }}>
+                {passSwapNote(Object.entries(CLASS_LABELS).filter(([id]) => id !== booking.classType).map(([, l]) => l).join(' or '))}
+              </p>
+            )}
           </div>
         )}
 

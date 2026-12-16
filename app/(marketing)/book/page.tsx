@@ -56,9 +56,10 @@ export default async function BookPage() {
 
   return (
     <section style={{ minHeight: '100vh', paddingTop: 40 }}>
-      <div style={{ borderBottom: '1px solid var(--border)', padding: '52px 72px 40px' }}>
+      <div className="book-head">
         <p className="mk-eyebrow">Reserve your spot</p>
         <h1 className="mk-section-title">Book a Class</h1>
+        <p className="book-head-trust">Free cancellation up to 24h before · Secure payment by Square · No experience needed</p>
         {closureList.map(c => (
           <p key={c.id} style={{ marginTop: 14, fontSize: 14, color: 'var(--pink)', fontWeight: 600 }}>🌴 {closureNotice(c)}</p>
         ))}
