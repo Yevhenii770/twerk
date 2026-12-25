@@ -25,7 +25,7 @@ import {
   challengeBalance, challengePhase, fmtShort, spotsLeft,
 } from "@/lib/challenge";
 import { challengeTakenNow } from "@/lib/challengeData";
-import { sendAdminChallengeNotificationEmail, sendChallengeConfirmationEmail, sendChallengeTransferEmail } from "@/lib/email";
+import { sendAdminChallengeNotificationEmail, sendChallengeConfirmationEmail, sendChallengeTransferEmail, sendChallengeWaitlistEmail } from "@/lib/email";
 
 const Person = {
   firstName: z.string().trim().min(1, "First name is required").max(60),
@@ -266,6 +266,10 @@ export async function joinChallengeWaitlist(_: unknown, formData: FormData): Pro
   if (!existing.length) {
     await db.insert(classScheduleInterest).values({ classType: "challenge", name: parsed.data.name || null, email });
     sendTelegram(`🔔 <b>Challenge waitlist</b>\n${parsed.data.name || ""} ${email}`).catch(() => {});
+    await sendChallengeWaitlistEmail({
+      name: parsed.data.name || null, email, price: CHALLENGE.price, classes: CHALLENGE.classes,
+      totalPasses: CHALLENGE.totalPasses, salesOpen: CHALLENGE.salesOpen, starts: CHALLENGE.starts,
+    });
   }
   return { success: true };
 }

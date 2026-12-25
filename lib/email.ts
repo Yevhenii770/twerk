@@ -378,3 +378,23 @@ export async function sendAdminChallengeNotificationEmail(data: {
       <p>${escapeHtml(data.passesLeftText)}</p></div>`,
   }).catch(() => {});
 }
+
+/** Right after "Remind me" on the challenge page (before sign-ups open). Best-effort: never throws. */
+export async function sendChallengeWaitlistEmail(data: {
+  name: string | null; email: string; price: number; classes: number; totalPasses: number; salesOpen: string; starts: string;
+}): Promise<void> {
+  const resend = client();
+  if (!resend) return;
+  const longDate = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric" });
+  const hi = data.name?.trim() ? `Hi ${escapeHtml(data.name.trim().split(" ")[0])}!` : "Hi there!";
+  const html = `
+    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111;line-height:1.5">
+      <h2 style="margin-bottom:12px">${hi}</h2>
+      <p>You're on the list. On ${longDate(data.salesOpen)} we'll email you the moment sign-ups open.</p>
+      <p>Only ${data.totalPasses} passes, so keep an eye on your inbox 🤍</p>
+      <p>${data.classes} classes, $${data.price}, Twerk, High Heels or both. Classes start ${longDate(data.starts)}.</p>
+      <p style="margin:22px 0"><a href="${siteUrl()}/new-year-challenge" style="${BTN}">See the challenge</a></p>
+      <p style="color:#666;font-size:13px">See you on the floor,<br>Iryna · bounce lab</p>
+    </div>`;
+  await resend.emails.send({ from: FROM, to: data.email, subject: "You're on the list ✨ 12-Class Dance Challenge", html }).catch(() => {});
+}
