@@ -91,6 +91,12 @@ export const emailLog = pgTable("email_log", {
   html:      text("html"),
 });
 
+/** People who clicked "unsubscribe" in a marketing email (challenge campaigns). Booking emails still go out. */
+export const emailUnsubscribes = pgTable("email_unsubscribes", {
+  email:     text("email").primaryKey(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+});
+
 export type Schedule = InferSelectModel<typeof schedules>;
 
 export const users = pgTable("users", {

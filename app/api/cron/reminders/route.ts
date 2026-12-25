@@ -8,9 +8,11 @@ import { sendReminderEmail, sendChallengeReminderEmail } from "@/lib/email";
 import { CHALLENGE, challengeProgress } from "@/lib/challenge";
 import { studioTodayIso } from "@/lib/studioTime";
 import { runFirstClassFollowups } from "@/lib/followup";
+import { runChallengeCampaign } from "@/lib/challengeCampaign";
 import { alertAdminError } from "@/lib/alerts";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120; // challenge campaign days send a few dozen emails, 2 per second
 
 /** Tomorrow's date in Portland, "YYYY-MM-DD". */
 function tomorrowInPortland(now = new Date()): string {
@@ -107,5 +109,14 @@ export async function GET(req: NextRequest) {
     followups = { error: "failed" };
   }
 
-  return NextResponse.json({ date, candidates: rows.length, sent, followups });
+  // 12-Class Challenge: "sign-ups are open" on Jan 5, "2 days left" on Jan 20 (lib/challengeCampaign.ts).
+  let campaign: Awaited<ReturnType<typeof runChallengeCampaign>> | { error: string };
+  try {
+    campaign = await runChallengeCampaign(studioTodayIso());
+  } catch (e) {
+    await alertAdminError("challenge campaign", e);
+    campaign = { error: "failed" };
+  }
+
+  return NextResponse.json({ date, candidates: rows.length, sent, followups, campaign });
 }

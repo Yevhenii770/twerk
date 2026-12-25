@@ -398,3 +398,47 @@ export async function sendChallengeWaitlistEmail(data: {
     </div>`;
   await resend.emails.send({ from: FROM, to: data.email, subject: "You're on the list ✨ 12-Class Dance Challenge", html }).catch(() => {});
 }
+
+// ─── Challenge campaign (Jan 5 "sign-ups are open", Jan 20 "2 days left") ───────────────────
+
+export type ChallengeCampaign = "open" | "last";
+
+export const CHALLENGE_CAMPAIGN_SUBJECT: Record<ChallengeCampaign, string> = {
+  open: "It's open: 12-Class Dance Challenge ✨ only 10 passes",
+  last: "2 days left: 12-Class Dance Challenge",
+};
+
+/** One campaign email. Returns true when Resend accepted it. */
+export async function sendChallengeCampaignEmail(data: {
+  kind: ChallengeCampaign; name: string | null; email: string; price: number; classes: number; validWeeks: number;
+  starts: string; salesClose: string; passesLeft: number; totalPasses: number; refundMinutes: number;
+  unsubscribeUrl: string; studioAddress: string;
+}): Promise<boolean> {
+  const resend = client();
+  if (!resend) return false;
+  const day = (iso: string, weekday = false) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", ...(weekday ? { weekday: "long" } : {}) });
+  const hi = data.name?.trim() ? `Hi ${escapeHtml(data.name.trim().split(" ")[0])}!` : "Hi there!";
+  const url = `${siteUrl()}/new-year-challenge?utm_source=email&utm_medium=email&utm_campaign=ny_${data.kind}#signup`;
+  const passes = data.passesLeft >= data.totalPasses ? `Only ${data.totalPasses} passes` : `Only ${data.passesLeft} pass${data.passesLeft === 1 ? "" : "es"} left`;
+  const body = data.kind === "open"
+    ? `<p>Sign-ups for the New Year 12-Class Dance Challenge are open.</p>
+      <p>${data.classes} classes for $${data.price} ($${Math.round(data.price / data.classes)} a class). Twerk, High Heels or both, you pick the dates. Classes start ${day(data.starts)}, and you have ${data.validWeeks} weeks from your first class.</p>
+      <p><b>${passes}</b>, and sign-ups close ${day(data.salesClose)}.</p>`
+    : `<p>Quick reminder: sign-ups for the 12-Class Dance Challenge close on <b>${day(data.salesClose, true)}</b>.</p>
+      <p><b>${passes}.</b></p>
+      <p>${data.classes} classes for $${data.price}, Twerk, High Heels or both, you pick the dates. Classes start this week, so you can join and come to your first class right away.</p>`;
+  const html = `
+    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111;line-height:1.5">
+      <h2 style="margin-bottom:12px">${hi}</h2>
+      ${body}
+      <p style="margin:22px 0"><a href="${url}" style="${BTN}">Join the Challenge</a></p>
+      <p style="color:#666;font-size:13px">Changed your mind after buying? Full refund within ${data.refundMinutes} minutes.</p>
+      <p style="color:#666;font-size:13px">See you on the floor,<br>Iryna · bounce lab</p>
+      <p style="color:#999;font-size:11px;margin-top:28px;border-top:1px solid #eee;padding-top:12px">You're getting this because you took a class at bounce lab or asked us to remind you. <a href="${data.unsubscribeUrl}" style="color:#999">Unsubscribe</a><br>bounce lab · ${escapeHtml(data.studioAddress)}</p>
+    </div>`;
+  const res = await resend.emails.send({
+    from: FROM, to: data.email, subject: CHALLENGE_CAMPAIGN_SUBJECT[data.kind], html,
+    headers: { "List-Unsubscribe": `<${data.unsubscribeUrl}>` },
+  }).catch(() => null);
+  return !!res && !res.error;
+}
