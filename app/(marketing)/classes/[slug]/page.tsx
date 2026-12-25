@@ -15,6 +15,8 @@ import { GUIDES } from '@/lib/guides'
 import { MAIN_POSTAL_ADDRESS, classAddress, directionsUrl } from '@/lib/studio'
 import { getUpcomingClosures, closureNotice } from '@/lib/closures'
 import { getNextBookable, whenLabel, fmtClock, TRUST_LINE } from '@/lib/nextSessions'
+import { CHALLENGE, challengePhase, fmtShort } from '@/lib/challenge'
+import { studioTodayIso } from '@/lib/studioTime'
 
 // Contextual CTA verb per class — copy only, price/day/time always pulled from live data.
 const CTA_VERB: Record<ClassId, string> = {
@@ -34,6 +36,14 @@ const INSIDE: Partial<Record<ClassId, GalleryItem[]>> = {
     { type: 'photo', src: '/studio/class-0984.jpg', alt: 'Instructor Iryna showing a twerk move to the class' },
     { type: 'video', src: '/studio/class-1075.mp4', poster: '/studio/class-1075-poster.jpg', alt: 'Students practicing the twerk stance' },
     { type: 'photo', src: '/studio/class-1088.jpg', alt: 'Beginner twerk class in Portland' },
+  ],
+  // Owner's own clips/photos from our High Heels classes (Dec 2026).
+  highheels: [
+    { type: 'video', src: '/studio/heels-1559.mp4', poster: '/studio/heels-1559-poster.jpg', alt: 'High Heels class dancing a routine together in heels' },
+    { type: 'photo', src: '/studio/heels-2100.jpg', alt: 'Dancer in heels practicing a pose in front of the mirror' },
+    { type: 'video', src: '/studio/heels-0033.mp4', poster: '/studio/heels-0033-poster.jpg', alt: 'Students learning high heels choreography' },
+    { type: 'photo', src: '/studio/heels-2099.jpg', alt: 'Two dancers stretching in heels in the studio' },
+    { type: 'photo', src: '/studio/heels-2101.jpg', alt: 'Heels floor work under studio lights' },
   ],
 }
 
@@ -188,6 +198,14 @@ export default async function ClassPage({ params }: Props) {
         </div>
         <div className="cls-hero-overlay" />
         <div className="cls-hero-content">
+          {(() => {
+            const ph = challengePhase(studioTodayIso())
+            return ph === 'closed' ? null : (
+              <Link href="/new-year-challenge" className="mk-hero-promo">
+                ✨ <b>12-Class Dance Challenge</b> · ${CHALLENGE.price}<span> · {ph === 'open' ? `until ${fmtShort(CHALLENGE.salesClose)}` : `sign-ups open ${fmtShort(CHALLENGE.salesOpen)}`}</span> →
+              </Link>
+            )
+          })()}
           <p className="mk-eyebrow">{cls.modalEyebrow}</p>
           <h1 className="cls-hero-title">
             {cls.label} Dance Classes <span>in Portland, OR</span>

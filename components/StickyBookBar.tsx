@@ -9,11 +9,11 @@ import { useEffect, useState } from 'react'
  * someone decides, the button is under their thumb. Appears after the first screen (the hero
  * already has big buttons), hidden on the booking flow itself and on booking-management pages.
  */
-const HIDE_ON = ['/book', '/manage-booking', '/contact']
+const HIDE_ON = ['/book', '/manage-booking', '/contact', '/new-year-challenge']
 
 type NextLink = { href: string; date: string; text: string }
 
-export default function StickyBookBar({ links, price }: { links: Record<string, NextLink>; price: number }) {
+export default function StickyBookBar({ links, price, promo }: { links: Record<string, NextLink>; price: number; promo?: { href: string; text: string } | null }) {
   const pathname = usePathname()
   const pageClass = pathname?.startsWith('/classes/high-heels') ? 'highheels' : pathname?.startsWith('/classes/twerk') ? 'twerk' : null
   const soonest = Object.values(links).sort((a, b) => a.date.localeCompare(b.date))[0]
@@ -33,6 +33,7 @@ export default function StickyBookBar({ links, price }: { links: Record<string, 
 
   return (
     <div className={`sbb${shown ? ' is-shown' : ''}`} aria-hidden={!shown}>
+      {promo && <Link href={promo.href} className="sbb-promo" tabIndex={shown ? 0 : -1}>{promo.text} →</Link>}
       <p className="sbb-text">
         {nextText ? <><span className="sbb-label">Next class ·</span> {nextText}</> : 'Twerk · High Heels'}
       </p>
@@ -44,6 +45,8 @@ export default function StickyBookBar({ links, price }: { links: Record<string, 
             padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(253,250,247,.96);
             backdrop-filter:blur(10px);border-top:1px solid var(--border);transform:translateY(110%);transition:transform .3s ease;}
           .sbb.is-shown{transform:none;}
+          .sbb .sbb-promo{position:absolute;left:0;right:0;bottom:100%;display:block;padding:9px 16px;background:var(--dark);color:#fff;
+            font-size:12px;font-weight:600;text-decoration:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
           .sbb-text{flex:1;min-width:0;margin:0;font-size:13px;font-weight:600;color:var(--dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
           .sbb-label{font-weight:400;color:var(--mid);}
           .sbb .sbb-btn{flex-shrink:0;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;background:var(--pink);color:#fff;

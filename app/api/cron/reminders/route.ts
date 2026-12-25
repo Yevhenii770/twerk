@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, isNull, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, classSessions } from "@/db/schema";
 import { getClassSettings } from "@/lib/dal";
 import { classAddress } from "@/lib/studio";
-import { sendReminderEmail } from "@/lib/email";
+import { sendReminderEmail, sendChallengeReminderEmail } from "@/lib/email";
+import { CHALLENGE, challengeProgress } from "@/lib/challenge";
+import { studioTodayIso } from "@/lib/studioTime";
 import { runFirstClassFollowups } from "@/lib/followup";
 import { alertAdminError } from "@/lib/alerts";
 
@@ -43,6 +45,14 @@ export async function GET(req: NextRequest) {
     ));
 
   const settings = await getClassSettings();
+  // Challenge classes get a progress reminder ("class 6 of 12"): load each challenge's whole group once.
+  const groupIds = [...new Set(rows.filter(r => r.booking.bookingType === "challenge" && r.booking.bookingGroupId).map(r => r.booking.bookingGroupId!))];
+  const groupRows = groupIds.length
+    ? await db.select({ booking: bookings, session: classSessions }).from(bookings)
+        .innerJoin(classSessions, eq(bookings.sessionId, classSessions.id))
+        .where(inArray(bookings.bookingGroupId, groupIds))
+    : [];
+  const today = studioTodayIso();
   let sent = 0;
   for (const { booking, session } of rows) {
     const [claimed] = await db
@@ -52,7 +62,28 @@ export async function GET(req: NextRequest) {
       .returning();
     if (!claimed) continue;
 
-    const ok = await sendReminderEmail({
+    const group = booking.bookingType === "challenge"
+      ? groupRows.filter(g => g.booking.bookingGroupId === booking.bookingGroupId && g.booking.bookingType === "challenge" && g.booking.status === "paid")
+          .sort((a, b) => a.session.date.localeCompare(b.session.date) || a.session.startTime.localeCompare(b.session.startTime))
+      : [];
+    const ok = group.length ? await (async () => {
+      // Progress out of the 12 on the pass (not out of how many are booked so far).
+      const p = challengeProgress(group.map(g => ({ date: g.session.date, attended: g.booking.attended })), today, CHALLENGE.classes);
+      return sendChallengeReminderEmail({
+        firstName: booking.firstName || booking.name.split(" ")[0],
+        email: booking.email!,
+        classType: session.classType,
+        date: session.date,
+        startTime: session.startTime,
+        endTime: session.endTime,
+        managementToken: booking.managementToken ?? "",
+        address: classAddress(session.classType, settings),
+        classNumber: group.findIndex(g => g.booking.id === booking.id) + 1,
+        total: CHALLENGE.classes,
+        done: p.done,
+        milestone: p.milestone,
+      });
+    })() : await sendReminderEmail({
       firstName: booking.firstName || booking.name.split(" ")[0],
       email: booking.email!,
       classType: session.classType,

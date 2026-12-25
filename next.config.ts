@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {},
   images: {
+    formats: ['image/avif', 'image/webp'],
+    qualities: [75, 85],
     remotePatterns: [
       { protocol: 'https', hostname: '**.cdninstagram.com' },
       { protocol: 'https', hostname: '**.fbcdn.net' },

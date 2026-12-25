@@ -9,6 +9,8 @@ import { getNextBookable, whenShort, fmtClock } from '@/lib/nextSessions'
 import { GUIDES } from '@/lib/guides'
 import InstagramLink from '@/components/InstagramLink'
 import { classAddress, directionsUrl } from '@/lib/studio'
+import { CHALLENGE, challengePhase, fmtShort } from '@/lib/challenge'
+import { studioTodayIso } from '@/lib/studioTime'
 
 export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
   const [user, schedule, settings, next] = await Promise.all([getCurrentUser(), getSchedule(), getClassSettings(), getNextBookable()])
@@ -19,14 +21,18 @@ export default async function MarketingLayout({ children }: { children: React.Re
     return s ? [[id, { href: `/book?session=${s.id}`, date: s.date, text: `${CLASS_STATIC[id].label} ${whenShort(s.date)} ${fmtClock(s.startTime)}` }]] : []
   }))
   const addresses = CLASS_IDS.map(id => ({ id, address: classAddress(id, settings) }))
+  // 12-Class Challenge promos run from the teaser until sign-ups close, then disappear on their own.
+  const chalPhase = challengePhase(studioTodayIso())
+  const challengePromo = chalPhase === 'closed' ? null
+    : { href: '/new-year-challenge', text: `✨ 12-Class Challenge · $${CHALLENGE.price} · ${chalPhase === 'open' ? `until ${fmtShort(CHALLENGE.salesClose)}` : `opens ${fmtShort(CHALLENGE.salesOpen)}`}` }
 
   return (
     <div className="marketing-root">
-      <HeaderScrollClient user={user} />
+      <HeaderScrollClient user={user} challenge={chalPhase !== 'closed'} />
       <main>{children}</main>
       <Footer schedule={schedule} addresses={addresses} />
       <ScrollFadeClient />
-      <StickyBookBar links={nextLinks} price={startingPrices(settings).dropin} />
+      <StickyBookBar links={nextLinks} price={startingPrices(settings).dropin} promo={challengePromo} />
     </div>
   )
 }
@@ -58,6 +64,7 @@ function Footer({ schedule, addresses }: { schedule: ClassSchedule[]; addresses:
           <Link href="/bachelorette-dance-class-portland" className="mk-foot-link">Bachelorette &amp; Girls&apos; Night</Link>
           <Link href="/instructor" className="mk-foot-link">Meet Your Instructor</Link>
           <Link href="/dance-classes-portland" className="mk-foot-link">Dance Classes for Beginners</Link>
+          {challengePhase(studioTodayIso()) !== 'closed' && <Link href="/new-year-challenge" className="mk-foot-link">12-Class Dance Challenge</Link>}
           <p className="mk-foot-title" style={{ marginTop: 24 }}>Beginner Guides</p>
           {GUIDES.map(g => (
             <Link key={g.slug} href={`/guides/${g.slug}`} className="mk-foot-link">{g.title}</Link>

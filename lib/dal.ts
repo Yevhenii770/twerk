@@ -2,7 +2,7 @@
 
 import { db } from "@/db";
 import { getSession } from "./auth";
-import { eq, desc, gte, isNull, isNotNull, and } from "drizzle-orm";
+import { eq, desc, gte, isNull, isNotNull, and, ne } from "drizzle-orm";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { bookings, users, schedules, classSettings, classSessions, contactMessages } from "@/db/schema";
@@ -55,7 +55,8 @@ export const getSchedule = unstable_cache(
 );
 
 export const getLegacyBookings = unstable_cache(
-  async () => db.select().from(bookings).where(isNull(bookings.sessionId)).orderBy(desc(bookings.date)),
+  // Excludes 12-Class Challenge purchase rows (no class of their own; their classes are normal session bookings).
+  async () => db.select().from(bookings).where(and(isNull(bookings.sessionId), ne(bookings.bookingType, "challenge_pass"))).orderBy(desc(bookings.date)),
   ["legacy-bookings"],
   { tags: ["bookings"] }
 );

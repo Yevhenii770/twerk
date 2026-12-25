@@ -7,6 +7,10 @@ import { getClassSettings, getSchedule } from '@/lib/dal'
 import type { ClassSession } from '@/db/schema'
 import { classAddress } from '@/lib/studio'
 import { getUpcomingClosures, closureNotice } from '@/lib/closures'
+import { CHALLENGE, challengePhase, fmtShort } from '@/lib/challenge'
+import { getChallengeSpotsLeft } from '@/lib/challengeData'
+import { studioTodayIso } from '@/lib/studioTime'
+import type { ChallengeOffer } from '@/components/BookingFlow'
 
 export const metadata: Metadata = {
   title: "Book a Dance Class in Portland, OR",
@@ -27,7 +31,8 @@ export const metadata: Metadata = {
   },
 }
 
-export default async function BookPage() {
+export default async function BookPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const isChallengePlan = (await searchParams).plan === 'challenge'
   await ensureUpcomingSessions()
   const [allSessions, classSettings, schedule, closureList] = await Promise.all([getUpcomingSessions(), getClassSettings(), getSchedule(), getUpcomingClosures()])
   // Sessions left at an old weekly slot after a schedule change are closed by updateSchedule —
@@ -54,18 +59,24 @@ export default async function BookPage() {
 
   const addresses = Object.fromEntries(CLASS_IDS.map(id => [id, classAddress(id, classSettings)])) as Record<ClassId, string>
 
+  // 12-Class Challenge: offered only while sign-ups are open (a balance of 12; dates picked after paying).
+  const challenge: ChallengeOffer | undefined = challengePhase(studioTodayIso()) === 'open'
+    ? { name: CHALLENGE.name, price: CHALLENGE.price, count: CHALLENGE.classes, validWeeks: CHALLENGE.validWeeks, closesLabel: fmtShort(CHALLENGE.salesClose), left: await getChallengeSpotsLeft() }
+    : undefined
+  const isChallenge = isChallengePlan && Boolean(challenge)
+
   return (
     <section style={{ minHeight: '100vh', paddingTop: 40 }}>
       <div className="book-head">
         <p className="mk-eyebrow">Reserve your spot</p>
         <h1 className="mk-section-title">Book a Class</h1>
-        <p className="book-head-trust">Free cancellation up to 24h before · Secure payment by Square · No experience needed</p>
+        <p className="book-head-trust">{isChallenge ? 'Full refund within 30 minutes · Transferable to a friend · Secure payment by Square' : 'Free cancellation up to 24h before · Secure payment by Square · No experience needed'}</p>
         {closureList.map(c => (
           <p key={c.id} style={{ marginTop: 14, fontSize: 14, color: 'var(--pink)', fontWeight: 600 }}>🌴 {closureNotice(c)}</p>
         ))}
       </div>
       <Suspense fallback={<div style={{ padding: 48, color: 'var(--mid)', fontSize: 14 }}>Loading...</div>}>
-        <BookingFlow sessionsByClass={sessionsByClass} monthlyPrices={monthlyPrices} dropinPrices={dropinPrices} addresses={addresses} />
+        <BookingFlow sessionsByClass={sessionsByClass} monthlyPrices={monthlyPrices} dropinPrices={dropinPrices} addresses={addresses} challenge={challenge} />
       </Suspense>
     </section>
   )

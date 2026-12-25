@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import type { ClassSession } from '@/db/schema'
 import { CLASS_STATIC, CLASS_IDS, ID_TO_SLUG, MONTHLY_PASS_SESSION_COUNT, nextBookableSessions, type ClassId } from '@/lib/classes'
 import { createPaidBooking, createPaidMonthlyBooking } from '@/app/actions/checkout'
+import { createPaidChallengeBooking } from '@/app/actions/challenge'
 import { squareWebPaymentsSdkUrl, squareApplicationId, squareLocationIdPublic } from '@/lib/square-client'
 import { track } from '@/lib/analytics'
 import { classAddress, passSwapNote } from '@/lib/studio'
@@ -12,9 +13,15 @@ import { purchaseEventId } from '@/lib/metaEventId'
 import ContactForm from '@/components/ContactForm'
 import { TRUST_LINE } from '@/lib/nextFormat'
 import { isInProgress } from '@/lib/studioTime'
+import { CHALLENGE_REFUND_MINUTES, spotsLabel } from '@/lib/challenge'
+const SHORT_LABEL: Record<ClassId, string> = { twerk: 'Twerk', highheels: 'Heels' }
 
 type Step = 'class' | 'session' | 'details' | 'payment'
-type BookingKind = 'dropin' | 'monthly'
+type BookingKind = 'dropin' | 'monthly' | 'challenge'
+
+/** 12-Class Dance Challenge offer for this page view (only passed while sign-ups are open).
+ * A pass = 12 classes on a balance; the student picks the dates after paying, on their challenge page. */
+export type ChallengeOffer = { name: string; price: number; count: number; validWeeks: number; closesLabel: string; left: number }
 
 function fmtDate(iso: string) {
   return new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
@@ -57,12 +64,13 @@ interface SquareCard {
   destroy: () => Promise<void>
 }
 
-export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPrices, addresses }: {
+export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPrices, addresses, challenge }: {
   sessionsByClass: Record<string, ClassSession[]>
   monthlyPrices: Record<ClassId, number | null>
   dropinPrices: Record<ClassId, number>
   /** Hall address per class — Twerk and Heels are in different studios. */
   addresses: Record<ClassId, string>
+  challenge?: ChallengeOffer
 }) {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -93,8 +101,9 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
   const hasPresetClass = Boolean(paramClass && CLASS_IDS.includes(paramClass))
 
   const [classType, setClassType] = useState<ClassId>(hasPresetClass ? (paramClass as ClassId) : 'twerk')
-  const [bookingKind, setBookingKind] = useState<BookingKind>('dropin')
-  const [step, setStep] = useState<Step>(presetSession ? 'details' : hasPresetClass ? 'session' : 'class')
+  const wantsChallenge = Boolean(challenge) && searchParams.get('plan') === 'challenge'
+  const [bookingKind, setBookingKind] = useState<BookingKind>(wantsChallenge ? 'challenge' : 'dropin')
+  const [step, setStep] = useState<Step>(wantsChallenge ? 'details' : presetSession ? 'details' : hasPresetClass ? 'session' : 'class')
   const [sessionId, setSessionId] = useState<number | null>(presetSession?.id ?? null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -125,6 +134,9 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
   const session = sessions.find(s => s.id === sessionId) ?? null
   const staticInfo = CLASS_STATIC[classType]
   const isMonthly = bookingKind === 'monthly'
+  const isChallenge = bookingKind === 'challenge' && Boolean(challenge)
+  const challengeReady = isChallenge && challenge!.left > 0
+  const isPack = isMonthly || isChallenge
   const monthlySessions = useMemo(() => nextBookableSessions(sessions, MONTHLY_PASS_SESSION_COUNT), [sessions])
   const monthlyPrice = monthlyPrices[classType]
   const monthlyAvailable = monthlyPrice != null && monthlySessions.length === MONTHLY_PASS_SESSION_COUNT
@@ -150,9 +162,9 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
 
   // Monthly Pass has no per-date step — keep `step` in sync when the kind toggle changes.
   useEffect(() => {
-    if (isMonthly && step === 'session') setStep('details')
-    if (!isMonthly && step === 'details' && !sessionId) setStep('session')
-  }, [isMonthly, step, sessionId])
+    if (isPack && step === 'session') setStep('details')
+    if (!isPack && step === 'details' && !sessionId) setStep('session')
+  }, [isPack, step, sessionId])
 
   useEffect(() => {
     if (step !== 'payment') return
@@ -190,7 +202,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
       setCardReady(true)
 
       // Apple Pay / Google Pay — shown only where the device + domain support them.
-      const amount = (isMonthly ? monthlyPrice ?? 0 : session?.price ?? 0).toFixed(2)
+      const amount = (isChallenge ? challenge!.price : isMonthly ? monthlyPrice ?? 0 : session?.price ?? 0).toFixed(2)
       const req = payments.paymentRequest({ countryCode: 'US', currencyCode: 'USD', total: { amount, label: 'bounce lab' } })
       try {
         const gp = await payments.googlePay(req)
@@ -277,7 +289,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
 
   const handlePay = async (method: { tokenize: SquareCard['tokenize'] } | null = cardRef.current) => {
     if (!method) return
-    if (isMonthly ? !monthlyAvailable : !session) return
+    if (isChallenge ? !challengeReady : isMonthly ? !monthlyAvailable : !session) return
     setPaymentError(null)
     setShowContactHelp(false)
     setPaying(true)
@@ -295,7 +307,20 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
       // reusing it for a retry (a new tokenize() call always produces a new token) gets
       // rejected with IDEMPOTENCY_KEY_REUSED instead of actually processing the retry. Each
       // distinct payment attempt needs its own key.
-      const result = isMonthly
+      const result = isChallenge
+        ? await createPaidChallengeBooking({
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            email: email.trim(),
+            phone: `+1 ${phoneDisplay}`,
+            notes: notes.trim() || undefined,
+            heardFrom: (heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard) || undefined,
+            source,
+            sourceId: tokenResult.token,
+            idempotencyKey: crypto.randomUUID(),
+            turnstileToken: turnstileToken.current || undefined,
+          })
+        : isMonthly
         ? await createPaidMonthlyBooking({
             classType,
             firstName: firstName.trim(),
@@ -334,7 +359,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
 
       track('payment_success', {
         class_slug: ID_TO_SLUG[classType],
-        value: isMonthly ? monthlyPrice ?? undefined : session!.price,
+        value: isChallenge ? challenge!.price : isMonthly ? monthlyPrice ?? undefined : session!.price,
         currency: 'USD',
         event_id: purchaseEventId(result.bookingId),
       })
@@ -348,6 +373,37 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', padding: '48px 24px 80px' }}>
       <Stepper step={step} />
+
+      {challenge && (step === 'class' || step === 'session') && !isChallenge && (
+        <button type="button" className="bkf-chal" onClick={() => { setBookingKind('challenge'); setSessionId(null); setStep(hasPresetClass || step === 'session' ? 'details' : 'class'); router.replace(`/book?plan=challenge${step === 'session' ? `&class=${classType}` : ''}`, { scroll: false }) }}>
+          <span className="bkf-chal-k">✨ New Year · until {challenge.closesLabel}</span>
+          <span className="bkf-chal-t">{challenge.name}: {challenge.count} classes for ${challenge.price}</span>
+          <span className="bkf-chal-s">${Math.round(challenge.price / challenge.count)} a class · Twerk, High Heels or both, you pick the dates →</span>
+        </button>
+      )}
+      {challenge && isChallenge && (step === 'class' || step === 'details') && (
+        <div className="bkf-chal bkf-chal--on">
+          <span className="bkf-chal-k">✨ You’re joining</span>
+          <span className="bkf-chal-t">{challenge.name} · ${challenge.price}</span>
+          <button type="button" onClick={() => { setBookingKind('dropin'); setStep('class'); router.replace('/book', { scroll: false }) }} className="bkf-chal-back">← Book a single class instead</button>
+        </div>
+      )}
+      {challenge && (
+        <style>{`
+          .bkf-chal{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;margin:0 0 24px;padding:16px 18px;background:var(--dark);color:#fff;border:none;font-family:inherit;cursor:pointer;}
+          .bkf-chal--on{cursor:default;border-left:4px solid var(--pink);}
+          .bkf-chal-k{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#FF7BB5;font-weight:700;}
+          .bkf-chal-t{font-family:var(--font-cormorant);font-style:italic;font-size:22px;line-height:1.2;}
+          .bkf-chal-s{font-size:12px;color:rgba(255,255,255,.75);}
+          .bkf-chal-how{margin:14px 0 0;padding-left:18px;font-size:12px;line-height:1.6;color:var(--mid);}
+          .bkf-chal-how b{color:var(--dark);}
+          .bkf-chal-back{align-self:flex-start;margin-top:6px;background:none;border:none;padding:0;color:rgba(255,255,255,.7);font-family:inherit;font-size:12px;text-decoration:underline;cursor:pointer;}
+          .bkf-dates{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+          .bkf-date{background:var(--dark);color:#fff;padding:9px 6px;text-align:center;font-size:12px;font-weight:600;}
+          .bkf-date small{display:block;font-weight:400;font-size:10px;color:rgba(255,255,255,.6);}
+          @media (min-width:480px){.bkf-dates{grid-template-columns:repeat(4,1fr);}}
+        `}</style>
+      )}
 
       {(step === 'class' || step === 'session') && isMonthly && (
         <TicketSwitch
@@ -374,7 +430,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
                   key={key}
                   type="button"
                   disabled={disabled}
-                  onClick={() => { setClassType(key); setSessionId(null); setStep(isMonthly ? 'details' : 'session'); track('select_class', { class_slug: ID_TO_SLUG[key] }) }}
+                  onClick={() => { setClassType(key); setSessionId(null); setStep(isPack ? 'details' : 'session'); track('select_class', { class_slug: ID_TO_SLUG[key] }) }}
                   style={{ ...cardBtnStyle(false), opacity: disabled ? 0.5 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}
                 >
                   <div>
@@ -396,7 +452,26 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
         </Section>
       )}
 
-      {step !== 'class' && (
+      {step !== 'class' && isChallenge && (
+        <Section step={1} title="Your challenge">
+          <div style={cardBtnStyle(true) as React.CSSProperties}>
+            <div>
+              <p style={{ fontSize: 16, fontWeight: 600, marginBottom: 3, color: '#fff' }}>{challenge!.name}</p>
+              <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)' }}>{challenge!.count} classes · Twerk, High Heels or both</p>
+              <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>{spotsLabel(challenge!.left)}</p>
+            </div>
+            <p style={{ fontSize: 20, fontFamily: 'var(--font-cormorant)', fontStyle: 'italic', fontWeight: 300, color: '#fff' }}>${challenge!.price}</p>
+          </div>
+          <ul className="bkf-chal-how">
+            <li>After paying, you pick your classes yourself: once or twice a week, Twerk, High Heels or both.</li>
+            <li>Plans changed? Cancel a class up to 2 hours before and it goes back to your balance.</li>
+            <li>{challenge!.validWeeks} weeks from your first class to use all {challenge!.count}.</li>
+            <li><b>✓ Changed your mind? Full refund within {CHALLENGE_REFUND_MINUTES} minutes of buying, in one click.</b> After that it’s non-refundable, but you can pass your classes to a friend.</li>
+          </ul>
+        </Section>
+      )}
+
+      {step !== 'class' && !isChallenge && (
         <Section step={1} title="Your class">
           <div style={cardBtnStyle(true) as React.CSSProperties}>
             <div>
@@ -406,7 +481,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             </div>
             <div style={{ textAlign: 'right' }}>
               <p style={{ fontSize: 20, fontFamily: 'var(--font-cormorant)', fontStyle: 'italic', fontWeight: 300, color: '#fff', marginBottom: 4 }}>${isMonthly ? monthlyPrice : dropinPrices[classType]}</p>
-              {(step === 'session' || (step === 'details' && isMonthly)) && (
+              {(step === 'session' || (step === 'details' && isPack)) && (
                 <button type="button" onClick={() => setStep('class')} style={linkBtnStyle}>Change class</button>
               )}
             </div>
@@ -414,7 +489,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
         </Section>
       )}
 
-      {step === 'session' && !isMonthly && (
+      {step === 'session' && !isPack && (
         <Section step={2} title="Choose date & time">
           {sessions.length === 0 && (
             <p style={{ fontSize: 13, color: 'var(--mid)' }}>No upcoming sessions scheduled yet — please check back soon or contact us.</p>
@@ -450,7 +525,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
         </Section>
       )}
 
-      {(step === 'details' || step === 'payment') && !isMonthly && session && (
+      {(step === 'details' || step === 'payment') && !isPack && session && (
         <Section step={2} title="Date & time">
           <div style={cardBtnStyle(true) as React.CSSProperties}>
             <div>
@@ -486,12 +561,13 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
         </Section>
       )}
 
-      {!isMonthly && (step === 'class' || step === 'session' || step === 'details') && (
+
+      {!isPack && (step === 'class' || step === 'session' || step === 'details') && (
         <MonthlyUpsell price={monthlyPrices[classType]} dropin={dropinPrices[classType]} onSwitch={() => setBookingKind('monthly')} />
       )}
 
       {step === 'details' && (
-        <Section step={3} title="Your details">
+        <Section step={isChallenge ? 2 : 3} title="Your details">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', gap: 12 }}>
               <InputField label="First name" value={firstName} onChange={setFirstName} placeholder="Jane" />
@@ -520,7 +596,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             <button
               type="button"
               onClick={() => { if (validateDetails()) { setStep('payment'); track('begin_checkout', { class_slug: ID_TO_SLUG[classType] }) } }}
-              disabled={isMonthly && !monthlyAvailable}
+              disabled={(isMonthly && !monthlyAvailable) || (isChallenge && !challengeReady)}
               style={primaryBtnStyle}
             >
               Continue to Payment
@@ -529,12 +605,14 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
         </Section>
       )}
 
-      {step === 'payment' && (isMonthly ? monthlyAvailable : Boolean(session)) && (
+      {step === 'payment' && (isChallenge ? challengeReady : isMonthly ? monthlyAvailable : Boolean(session)) && (
         <>
-          <Section step={4} title="Order summary">
+          <Section step={isChallenge ? 3 : 4} title="Order summary">
             <div style={{ background: 'var(--card)', border: '1px solid var(--border)', padding: '20px 24px' }}>
-              <SummaryRow label="Class" value={`${staticInfo.label}${isMonthly ? ' Monthly Pass' : ''}`} />
-              {isMonthly ? (
+              <SummaryRow label="Class" value={isChallenge ? challenge!.name : `${staticInfo.label}${isMonthly ? ' Monthly Pass' : ''}`} />
+              {isChallenge ? (
+                <SummaryRow label="Classes" value={`${challenge!.count} · you pick the dates after paying`} />
+              ) : isMonthly ? (
                 monthlySessions.map(s => (
                   <SummaryRow key={s.id} label={fmtDate(s.date)} value={`${fmtTime(s.startTime)} – ${fmtTime(s.endTime)}`} />
                 ))
@@ -544,16 +622,17 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
                   <SummaryRow label="Time" value={`${fmtTime(session!.startTime)} – ${fmtTime(session!.endTime)}`} />
                 </>
               )}
-              <SummaryRow label="Location" value={addresses[classType] ?? classAddress(classType)} />
+              <SummaryRow label="Location" value={isChallenge ? CLASS_IDS.map(id => `${CLASS_STATIC[id].label}: ${addresses[id] ?? classAddress(id)}`).join(' · ') : addresses[classType] ?? classAddress(classType)} />
               <SummaryRow label="Name" value={`${firstName} ${lastName}`} />
+              {isChallenge && <SummaryRow label="Refund" value={`Full refund within ${CHALLENGE_REFUND_MINUTES} min · then transferable`} />}
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 12, marginTop: 4 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--dark)' }}>Total</span>
-                <span style={{ fontSize: 22, fontFamily: 'var(--font-cormorant)', fontStyle: 'italic', fontWeight: 300, color: 'var(--dark)' }}>${isMonthly ? monthlyPrice : session!.price}</span>
+                <span style={{ fontSize: 22, fontFamily: 'var(--font-cormorant)', fontStyle: 'italic', fontWeight: 300, color: 'var(--dark)' }}>${isChallenge ? challenge!.price : isMonthly ? monthlyPrice : session!.price}</span>
               </div>
             </div>
           </Section>
 
-          <Section step={5} title="Payment">
+          <Section step={isChallenge ? 4 : 5} title="Payment">
             {sdkError ? (
               <>
                 <p style={{ fontSize: 13, color: 'var(--pink)', marginBottom: 12 }}>{sdkError}</p>
@@ -597,9 +676,9 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
                   Your spot is only confirmed once payment succeeds.
                 </p>
                 <button type="button" onClick={() => handlePay()} disabled={!cardReady || paying} style={primaryBtnStyle}>
-                  {paying ? 'Processing…' : `Pay $${isMonthly ? monthlyPrice : session!.price}`}
+                  {paying ? 'Processing…' : `Pay $${isChallenge ? challenge!.price : isMonthly ? monthlyPrice : session!.price}`}
                 </button>
-                <p className="mk-trust" style={{ textAlign: 'center' }}>{TRUST_LINE}</p>
+                <p className="mk-trust" style={{ textAlign: 'center' }}>{isChallenge ? `Full refund within ${CHALLENGE_REFUND_MINUTES} minutes · Transferable to a friend · Secure payment by Square` : TRUST_LINE}</p>
                 {showContactHelp && (
                   <div style={{ marginTop: 24, paddingTop: 24, borderTop: '1px solid var(--border)' }}>
                     <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--dark)', marginBottom: 12 }}>
@@ -611,7 +690,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
                         email,
                         phone: phoneDisplay,
                         inquiryType: 'problem',
-                        message: `Trouble paying for ${staticInfo.label}${isMonthly ? ' Monthly Pass' : ''}${!isMonthly && session ? ` on ${fmtDate(session.date)}` : ''}. Error shown: "${paymentError}"`,
+                        message: `Trouble paying for ${isChallenge ? 'the 12-Class Challenge' : staticInfo.label}${isMonthly ? ' Monthly Pass' : ''}${!isMonthly && session ? ` on ${fmtDate(session.date)}` : ''}. Error shown: "${paymentError}"`,
                       }}
                     />
                   </div>

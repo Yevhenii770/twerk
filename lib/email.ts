@@ -1,4 +1,6 @@
 import { Resend } from "resend";
+import { db } from "@/db";
+import { emailLog } from "@/db/schema";
 import { buildGoogleCalendarUrl } from "@/lib/calendar";
 import { directionsUrl, passSwapNote } from "@/lib/studio";
 
@@ -8,7 +10,33 @@ const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL;
 function client(): Resend | null {
   const key = process.env.RESEND_API_KEY;
   if (!key) return null;
-  return new Resend(key);
+  const resend = new Resend(key);
+  // Every send is written to email_log (admin → Emails). Logging never blocks or breaks a send.
+  const send = resend.emails.send.bind(resend.emails);
+  resend.emails.send = (async (payload, options) => {
+    try {
+      const res = await send(payload, options);
+      await logEmail(payload, res.error ? "failed" : "sent", res.error?.message ?? null, res.data?.id ?? null);
+      return res;
+    } catch (err) {
+      await logEmail(payload, "failed", err instanceof Error ? err.message : String(err), null);
+      throw err;
+    }
+  }) as typeof resend.emails.send;
+  return resend;
+}
+
+async function logEmail(payload: { to: string | string[]; subject?: string; html?: string }, status: string, error: string | null, resendId: string | null) {
+  try {
+    await db.insert(emailLog).values({
+      to: Array.isArray(payload.to) ? payload.to.join(", ") : payload.to,
+      subject: payload.subject ?? "",
+      status, error, resendId,
+      html: typeof payload.html === "string" ? payload.html : null,
+    });
+  } catch (e) {
+    console.error("email_log insert failed", e);
+  }
 }
 
 const CLASS_LABELS: Record<string, string> = { twerk: "Twerk", highheels: "High Heels" };
@@ -235,4 +263,118 @@ export async function sendAdminAlertEmail(subject: string, body: string): Promis
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
+
+// ─── 12-Class Dance Challenge ────────────────────────────────────────────────────────────────
+// A pass = 12 classes on a balance; the student books the dates they want on their challenge page.
+
+type ChallengeSession = { date: string; startTime: string; endTime: string; classType: string };
+
+const BTN = "display:inline-block;background:#E8167A;color:#fff;text-decoration:none;padding:13px 24px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700";
+
+function progressBar(done: number, total: number, nextIndex: number | null) {
+  const cells = Array.from({ length: total }, (_, i) => {
+    const bg = i < done ? "#E8167A" : i === nextIndex ? "#111" : "#EEE";
+    return `<td style="height:8px;background:${bg};padding:0"></td><td style="width:3px;padding:0"></td>`;
+  }).join("");
+  return `<table style="width:100%;border-collapse:collapse;margin:8px 0 18px"><tr>${cells}</tr></table>`;
+}
+
+const HOW_IT_WORKS = `<ul style="color:#333;font-size:14px;line-height:1.7;padding-left:18px">
+    <li>Twerk, High Heels or both: book the classes you like, once or twice a week, on your challenge page.</li>
+    <li>Plans changed? Cancel a class up to 2 hours before and it goes back to your balance.</li>
+    <li>You have 15 weeks from your first class to use all 12.</li>
+    <li>Can't continue later? Pass the rest of your classes to a friend from the same page.</li>
+  </ul>`;
+
+/** After a challenge purchase. Best-effort: never throws. */
+export async function sendChallengeConfirmationEmail(data: {
+  firstName: string; email: string; amountCents: number; bookingId: number; managementToken: string; refundUntilLabel: string;
+}): Promise<void> {
+  const resend = client();
+  if (!resend) return;
+  const manageUrl = `${siteUrl()}/manage-booking/${data.managementToken}`;
+  const html = `
+    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
+      <h2 style="margin-bottom:4px">You're in, ${escapeHtml(data.firstName)}! ✨</h2>
+      <p style="margin-top:0;color:#E8167A;font-weight:700">12-Class Dance Challenge</p>
+      <p>12 classes are waiting for you. One promise to yourself. Now pick your first class:</p>
+      <p style="margin:22px 0"><a href="${manageUrl}" style="${BTN}">Book my classes</a></p>
+      ${HOW_IT_WORKS}
+      <p style="color:#111;font-size:14px;line-height:1.5;background:#F6F1EA;padding:12px 14px"><b>Changed your mind?</b> No stress: you can cancel for a full refund until <b>${escapeHtml(data.refundUntilLabel)}</b> (30 minutes after buying) on <a href="${manageUrl}" style="color:#E8167A">your challenge page</a>. After that the challenge is non-refundable.</p>
+      <p style="color:#666;font-size:13px">Keep this email: the button above is your personal link to book classes, track your progress and manage everything.</p>
+      <p style="color:#666;font-size:13px">Amount paid: $${(data.amountCents / 100).toFixed(2)} · Reference #${data.bookingId}</p>
+      <p style="color:#666;font-size:13px">See you on the floor,<br>Iryna · bounce lab</p>
+    </div>`;
+  await resend.emails.send({ from: FROM, to: data.email, subject: "You're in: 12-Class Dance Challenge ✨ Book your first class", html }).catch(() => {});
+}
+
+/** To the friend who received the rest of someone's challenge. */
+export async function sendChallengeTransferEmail(data: {
+  firstName: string; email: string; fromName: string; managementToken: string; classesGiven: number;
+  booked: ChallengeSession[]; addresses: Record<string, string>;
+}): Promise<boolean> {
+  const resend = client();
+  if (!resend) return false;
+  const manageUrl = `${siteUrl()}/manage-booking/${data.managementToken}`;
+  const bookedRows = data.booked.length
+    ? `<p style="margin-bottom:4px">Already booked for you:</p><ul style="margin-top:0;font-size:14px;line-height:1.7;padding-left:18px">${data.booked
+        .map((s) => `<li><b>${fmtDate(s.date)}</b>, ${fmtTime(s.startTime)} · ${CLASS_LABELS[s.classType] ?? s.classType} · ${escapeHtml(data.addresses[s.classType] ?? "")}</li>`).join("")}</ul>`
+    : "";
+  const html = `
+    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
+      <h2 style="margin-bottom:4px">Hi ${escapeHtml(data.firstName)}, a gift from ${escapeHtml(data.fromName)} 🤍</h2>
+      <p style="margin-top:0">${escapeHtml(data.fromName)} passed you ${data.classesGiven} dance class${data.classesGiven === 1 ? "" : "es"} at bounce lab. No dance experience needed: just show up, have fun, and enjoy the process.</p>
+      ${bookedRows}
+      <p style="margin:22px 0"><a href="${manageUrl}" style="${BTN}">See my classes</a></p>
+      ${HOW_IT_WORKS}
+      <p style="color:#666;font-size:13px">See you on the floor,<br>Iryna · bounce lab</p>
+    </div>`;
+  const res = await resend.emails.send({ from: FROM, to: data.email, subject: `${data.fromName} passed you dance classes at bounce lab 🤍`, html }).catch(() => null);
+  return !!res && !res.error;
+}
+
+/** Day-before reminder for a challenge class: progress instead of "save a spot for next week". */
+export async function sendChallengeReminderEmail(data: {
+  firstName: string; email: string; classType: string; date: string; startTime: string; endTime: string;
+  managementToken: string; address: string; classNumber: number; total: number; done: number; milestone: string;
+}): Promise<boolean> {
+  const resend = client();
+  if (!resend) return false;
+  const classLabel = CLASS_LABELS[data.classType] ?? data.classType;
+  const manageUrl = `${siteUrl()}/manage-booking/${data.managementToken}`;
+  const milestone = data.milestone.charAt(0).toUpperCase() + data.milestone.slice(1);
+  const res = await resend.emails.send({
+    from: FROM,
+    to: data.email,
+    subject: `Tomorrow: ${classLabel} at ${fmtTime(data.startTime)} · class ${data.classNumber} of ${data.total} ✨`,
+    html: `
+      <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
+        <h2 style="margin-bottom:4px">See you tomorrow, ${escapeHtml(data.firstName)}!</h2>
+        <p style="margin:0;color:#E8167A;font-weight:700">${milestone}: ${data.done} of ${data.total} done</p>
+        ${progressBar(data.done, data.total, data.classNumber - 1)}
+        <p><b>${classLabel}</b> — ${fmtDate(data.date)}, ${fmtTime(data.startTime)} – ${fmtTime(data.endTime)}</p>
+        <p style="font-size:16px"><b>Where:</b> ${escapeHtml(data.address)}</p>
+        <p style="color:#666;font-size:13px">Heads up: Twerk and Heels classes are held in two different studios, so please check the address above before you go.</p>
+        <p><a href="${directionsUrl(data.address)}" style="color:#C9A96E">Get Directions</a></p>
+        <p style="margin-top:20px"><a href="${manageUrl}" style="${BTN}">See my challenge</a></p>
+        <p style="color:#666;font-size:13px">Can't make it? Cancel up to 2 hours before on <a href="${manageUrl}" style="color:#E8167A">your challenge page</a> and the class goes back to your balance.</p>
+      </div>`,
+  }).catch(() => null);
+  return !!res && !res.error;
+}
+
+export async function sendAdminChallengeNotificationEmail(data: {
+  firstName: string; lastName: string; phone: string; amountCents: number; passesLeftText: string;
+}): Promise<void> {
+  const resend = client();
+  if (!resend || !ADMIN_EMAIL) return;
+  await resend.emails.send({
+    from: FROM,
+    to: ADMIN_EMAIL,
+    subject: `New 12-Class Challenge — ${data.firstName} ${data.lastName}`,
+    html: `<div style="font-family:sans-serif;max-width:520px;color:#111">
+      <p><b>${escapeHtml(data.firstName)} ${escapeHtml(data.lastName)}</b> (${escapeHtml(data.phone)}) bought the 12-Class Dance Challenge — $${(data.amountCents / 100).toFixed(2)}. They book their classes themselves; you'll see them in the roster and in Admin → 12-Class Challenge.</p>
+      <p>${escapeHtml(data.passesLeftText)}</p></div>`,
+  }).catch(() => {});
 }

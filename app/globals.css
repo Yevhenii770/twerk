@@ -557,6 +557,9 @@ section[id] { scroll-margin-top: 80px; }
 /* ─── FADE-IN ─── */
 .fade-in { opacity: 0; transform: translateY(24px); transition: opacity 0.65s ease, transform 0.65s ease; }
 .fade-in.visible { opacity: 1; transform: none; }
+/* Anchor targets fade in without the slide: the browser computes the jump while the section is
+   still shifted 24px down, so the slide used to tuck its top under the fixed header. */
+section[id].fade-in { transform: none; }
 
 /* ─── CLASS LANDING PAGES ─── */
 .cls-hero {
@@ -796,7 +799,7 @@ section[id] { scroll-margin-top: 80px; }
 /* Real-class photos & clips (class pages) */
 .cls-inside { background: var(--cream); padding: 72px 72px 64px; border-bottom: 1px solid var(--border); }
 .cls-inside-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 28px; flex-wrap: wrap; }
-.cls-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.cls-gallery { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
 .cls-gallery-tile { margin: 0; aspect-ratio: 3 / 4; overflow: hidden; background: #1a1016; }
 .cls-gallery-tile img, .cls-gallery-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
 @media (max-width: 900px) {
@@ -835,3 +838,143 @@ section[id] { scroll-margin-top: 80px; }
   .cls-hero-title { font-size: 38px; }
   .cls-hero-title span { display: block; }
 }
+
+/* ═══ 12-WEEK DANCE CHALLENGE (/new-year-challenge) ═══ */
+.nyc-hero { position: relative; min-height: max(100svh, 640px); padding: 104px 0 56px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; background: var(--dark); }
+.nyc-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.nyc-hero-overlay { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.35) 0%, rgba(0,0,0,.25) 30%, rgba(0,0,0,.7) 62%, rgba(0,0,0,.9) 100%); }
+.nyc-hero-content { position: relative; z-index: 1; max-width: 720px; width: 100%; padding: 0 24px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.nyc-kicker { font-size: 10px; letter-spacing: .4em; text-transform: uppercase; color: #FF7BB5; margin-bottom: 18px; }
+.nyc-title { font-family: var(--font-cormorant), serif; font-style: italic; font-weight: 400; color: #fff; font-size: clamp(50px, 8vw, 96px); line-height: .95; margin-bottom: 18px; }
+.nyc-title em { color: var(--pink); }
+.nyc-sub { font-size: 16px; color: rgba(255,255,255,.9); margin-bottom: 26px; letter-spacing: .02em; }
+.nyc-price { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.nyc-price-num { font-family: var(--font-cormorant), serif; font-style: italic; font-size: 64px; line-height: 1; color: #fff; }
+.nyc-price-meta { text-align: left; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,.8); border-left: 1px solid rgba(255,255,255,.3); padding-left: 14px; }
+.nyc-price-meta b { color: #FF7BB5; font-weight: 700; }
+.nyc-hero-btn { padding: 19px 56px; font-size: 12px; }
+.nyc-hero-note { margin-top: 16px; font-size: 12px; font-weight: 600; color: #FF7BB5; letter-spacing: .03em; }
+
+.nyc-note { display: grid; grid-template-columns: 420px 1fr; border-bottom: 1px solid var(--border); }
+.nyc-note-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; min-height: 420px; }
+.nyc-note-text { padding: 80px 72px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.nyc-note-q { font-family: var(--font-cormorant), serif; font-style: italic; font-size: clamp(26px, 3vw, 38px); line-height: 1.2; color: var(--dark); }
+.nyc-note-sign { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--pink); }
+
+.nyc-how { padding: 88px 72px; border-bottom: 1px solid var(--border); background: var(--card); }
+.nyc-steps { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); }
+.nyc-steps li { background: var(--cream); padding: 32px 28px; }
+.nyc-step-n { display: inline-flex; width: 32px; height: 32px; border-radius: 50%; background: var(--pink); color: #fff; font-weight: 700; font-size: 13px; align-items: center; justify-content: center; margin-bottom: 16px; }
+.nyc-step-t { font-family: var(--font-cormorant), serif; font-style: italic; font-size: 26px; color: var(--dark); margin-bottom: 8px; }
+.nyc-step-d { font-size: 14px; color: var(--mid); line-height: 1.7; }
+
+.nyc-pricing { padding: 88px 24px; border-bottom: 1px solid var(--border); }
+.nyc-pricing-card { max-width: 480px; margin: 0 auto; background: #fff; border: 1.5px solid var(--pink); padding: 44px 40px; display: flex; flex-direction: column; }
+.nyc-pricing-top { display: flex; flex-direction: column; align-items: center; margin-bottom: 24px; }
+.nyc-pricing-num { font-family: var(--font-cormorant), serif; font-style: italic; font-size: 80px; line-height: 1; color: var(--dark); }
+.nyc-pricing-per { font-size: 13px; color: var(--mid); margin-top: 4px; }
+.nyc-incl { list-style: none; padding: 0; margin: 0 0 24px; }
+.nyc-incl li { font-size: 14px; color: var(--dark); padding: 9px 0 9px 28px; position: relative; border-bottom: 1px solid var(--border); }
+.nyc-incl li::before { content: '✓'; position: absolute; left: 4px; color: var(--pink); font-weight: 700; }
+.nyc-cmp { background: var(--card); padding: 16px 18px; }
+.nyc-cmp-title { font-size: 10px; letter-spacing: .25em; text-transform: uppercase; color: var(--mid); margin-bottom: 8px; }
+.nyc-cmp-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--mid); padding: 4px 0; }
+.nyc-cmp-row--win { color: var(--dark); font-weight: 700; border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
+.nyc-deadline { text-align: center; font-size: 12px; color: var(--pink); font-weight: 600; margin-top: 12px; }
+
+.nyc-join { padding: 48px 72px 56px; border-bottom: 1px solid var(--border); background: var(--card); }
+.nyc-join-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.nyc-join-head .mk-section-title { margin: 0; }
+.nyc-join-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
+.nyc-join-card { background: var(--cream); display: flex; flex-direction: column; gap: 4px; padding: 20px 22px 22px; border: 1px solid var(--border); }
+.nyc-join-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.nyc-join-name { font-family: var(--font-cormorant), serif; font-style: italic; font-size: 28px; line-height: 1.1; color: var(--dark); }
+.nyc-join-meta { font-size: 13px; color: var(--mid); }
+.nyc-join-addr { font-size: 12px; color: var(--mid); margin-bottom: 12px; }
+.nyc-join-btn { margin-top: auto; }
+.nyc-join-card .nyc-join-btn { margin-top: auto; }
+.nyc-join-card .nyc-join-more { font-size: 12px; color: var(--pink); text-decoration: none; white-space: nowrap; padding: 10px 0; margin: -10px 0; }
+.nyc-join-spots { font-size: 13px; font-weight: 700; color: var(--pink); }
+.nyc-join-card--both { border: 1.5px solid var(--pink); }
+.nyc-join-kicker { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--pink); font-weight: 700; white-space: nowrap; }
+.nyc-join-btn--off { background: #BBB !important; cursor: not-allowed; }
+.nyc-remind { width: 100%; max-width: 460px; }
+.nyc-remind-t { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px; }
+.nyc-todo { background: #FFF6CC; color: #6B5200 !important; font-weight: 600; }
+.nyc-sticky { display: none; }
+
+/* Home + class pages: promo line in the hero */
+.mk-hero-promo { display: inline-block; text-align: center; line-height: 1.45; max-width: 100%; margin-bottom: 22px; padding: 9px 16px; background: rgba(232,22,122,.92); color: #fff !important; text-decoration: none !important; font-size: 12px; font-weight: 600; letter-spacing: .03em; border-radius: 999px; }
+.mk-hero-promo b { font-weight: 800; }
+.mk-hero-promo span { opacity: .85; }
+@media (max-width: 560px) { .mk-hero-promo span { display: none; } }
+/* Home pricing: featured challenge card */
+.pc-challenge { max-width: 460px; margin: 0 auto 20px; background: var(--dark); color: #fff; padding: 32px 36px; position: relative; }
+.pc-challenge-badge { position: absolute; top: -10px; left: 36px; background: var(--pink); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 4px 10px; }
+.pc-challenge-name { font-family: var(--font-cormorant), serif; font-style: italic; font-size: 28px; margin-bottom: 4px; }
+.pc-challenge-price { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 6px; }
+.pc-challenge-price b { font-family: var(--font-cormorant), serif; font-style: italic; font-weight: 400; font-size: 52px; line-height: 1; }
+.pc-challenge-price span { font-size: 12px; color: rgba(255,255,255,.7); }
+.pc-challenge-note { font-size: 12px; color: rgba(255,255,255,.75); line-height: 1.6; margin-bottom: 18px; }
+.pc-challenge a { display: block; text-align: center; background: var(--pink); color: #fff !important; text-decoration: none; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; padding: 16px 0; }
+
+@media (max-width: 900px) {
+  .nyc-hero-content { padding: 0 22px; }
+  .nyc-note { grid-template-columns: 1fr; }
+  .nyc-note-photo img { min-height: 0; height: 340px; }
+  .nyc-note-text { padding: 44px 28px 52px; }
+  .nyc-how { padding: 56px 24px; }
+  .nyc-steps { grid-template-columns: 1fr; margin-top: 28px; }
+  .nyc-steps li { padding: 24px 22px; display: grid; grid-template-columns: 44px 1fr; column-gap: 4px; }
+  .nyc-step-n { grid-row: span 2; margin-bottom: 0; }
+  .nyc-step-t { font-size: 23px; margin-bottom: 4px; }
+  .nyc-pricing { padding: 56px 18px; }
+  .nyc-pricing-card { padding: 36px 24px; }
+  .nyc-join { padding: 18px 16px 40px; }
+  .nyc-join-head .mk-section-title { font-size: 34px; }
+  .nyc-join-grid { grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+  .nyc-join-card { padding: 14px 16px 16px; }
+  .nyc-join-name { font-size: 24px; }
+  .nyc-join-addr { margin-bottom: 8px; }
+  .pc-challenge { padding: 28px 24px; }
+}
+@media (max-width: 768px) {
+  .nyc-sticky { display: flex; align-items: center; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(19,15,10,.96); color: #fff; transform: translateY(110%); transition: transform .3s ease; }
+  .nyc-sticky.is-shown { transform: none; }
+  .nyc-sticky p { flex: 1; margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nyc-sticky a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 22px; background: var(--pink); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; text-decoration: none; }
+}
+
+.nav-challenge { color: var(--pink) !important; }
+
+/* ═══ CHALLENGE BANNER (Iryna's design) ═══ */
+.chb { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); max-width: 1040px; margin: 0 auto 48px; background: #F7EAC2; border-radius: 18px; overflow: hidden; }
+.chb-art { background: repeating-linear-gradient(90deg, #E07E9E 0 22px, #F7EAC2 22px 40px); display: flex; align-items: center; justify-content: center; padding: 36px 28px; }
+.chb-frame { background: #FFFBF0; padding: 10px; transform: rotate(-3deg); box-shadow: 0 10px 30px rgba(0,0,0,.18); max-width: 300px; width: 100%; }
+.chb-frame img { display: block; width: 100%; height: auto; }
+.chb-text { padding: 40px 40px 40px 36px; display: flex; flex-direction: column; justify-content: center; color: #6B1430; }
+.chb-brand { font-size: 13px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; margin-bottom: 14px; }
+.chb-title { font-size: clamp(32px, 4.2vw, 52px); line-height: 1.02; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; margin-bottom: 18px; }
+.chb-sub { font-size: 19px; color: #2A2A2A; margin-bottom: 6px; }
+.chb-styles { font-size: 17px; color: #2A2A2A; margin-bottom: 14px; }
+.chb-price { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+.chb-price b { font-size: 52px; font-weight: 800; line-height: 1; }
+.chb-price span { font-size: 15px; color: #6B1430; }
+.chb .chb-btn { display: block; text-align: center; background: #6B1430; color: #fff; text-decoration: none; padding: 18px 20px; border-radius: 6px; font-size: 15px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.chb .chb-btn:hover { background: #540F25; }
+@media (max-width: 720px) {
+  .chb { grid-template-columns: 1fr; margin: 0 16px 40px; }
+  .chb-art { padding: 28px 40px 24px; }
+  .chb-frame { max-width: 240px; }
+  .chb-text { padding: 26px 22px 28px; text-align: center; align-items: center; }
+  .chb-price { justify-content: center; }
+  .chb-btn { width: 100%; }
+}
+/* Anchor jumps ("Remind me" → #remind, "Join" → #join) land below the fixed header, not under it. */
+#remind { scroll-margin-top: 110px; }
+#join { scroll-margin-top: 80px; }
+@media (max-width: 768px) { #remind { scroll-margin-top: 90px; } #join { scroll-margin-top: 76px; } }
+
+.nyc-hero-refund { font-size: 13px; font-weight: 600; color: #fff; margin-top: 10px; }
+.nyc-join-safe { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 12px; color: var(--dark); margin-top: 6px; line-height: 1.5; }
+.nyc-join-safe span { white-space: nowrap; }

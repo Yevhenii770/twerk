@@ -79,6 +79,18 @@ export const contactMessages = pgTable("contact_messages", {
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 });
 
+/** Every email the site sends (admin → Emails): who, what, when, and whether Resend accepted it. */
+export const emailLog = pgTable("email_log", {
+  id:        serial("id").primaryKey(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  to:        text("to").notNull(),
+  subject:   text("subject").notNull(),
+  status:    text("status").notNull(), // sent | failed
+  error:     text("error"),
+  resendId:  text("resend_id"),
+  html:      text("html"),
+});
+
 export type Schedule = InferSelectModel<typeof schedules>;
 
 export const users = pgTable("users", {

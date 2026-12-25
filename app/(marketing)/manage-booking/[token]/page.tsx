@@ -5,6 +5,12 @@ import { buildGoogleCalendarUrl } from '@/lib/calendar'
 import { getClassSettings } from '@/lib/dal'
 import { classAddress, directionsUrl, passSwapNote } from '@/lib/studio'
 import ManageBookingActions from '@/components/ManageBookingActions'
+import ChallengeView from '@/components/ChallengeView'
+import { challengeRefundState, challengeClassesOfPayment } from '@/lib/challengeData'
+import { getUpcomingSessions } from '@/lib/sessions'
+import { CLASS_IDS } from '@/lib/classes'
+import { studioTodayIso } from '@/lib/studioTime'
+import { CHALLENGE } from '@/lib/challenge'
 
 export const metadata: Metadata = { robots: { index: false, follow: false } }
 
@@ -37,6 +43,27 @@ export default async function ManageBookingPage({
   if (!data) notFound()
 
   const { booking, session, groupBookings } = data
+  if (booking.bookingType === 'challenge' || booking.bookingType === 'challenge_pass') {
+    const [settings, classes, upcoming, refund] = await Promise.all([
+      getClassSettings(), challengeClassesOfPayment(booking.paymentId), getUpcomingSessions(), challengeRefundState(booking.paymentId),
+    ])
+    const addresses = Object.fromEntries(CLASS_IDS.map(id => [id, classAddress(id, settings)]))
+    const pass = groupBookings.find(g => g.booking.bookingType === 'challenge_pass')?.booking ?? (booking.bookingType === 'challenge_pass' ? booking : null)
+    return (
+      <ChallengeView
+        token={token}
+        me={booking}
+        pass={pass}
+        groupId={booking.bookingGroupId}
+        classes={classes.map(c => ({ booking: c.b, session: c.s }))}
+        sessions={upcoming.filter(s => s.date >= CHALLENGE.starts).map(s => ({ id: s.id, date: s.date, startTime: s.startTime, endTime: s.endTime, classType: s.classType, left: Math.max(0, s.capacity - s.booked) }))}
+        addresses={addresses}
+        today={studioTodayIso()}
+        fresh={fresh === '1'}
+        refundUntil={refund.check.ok ? refund.check.until.toISOString() : null}
+      />
+    )
+  }
   const isGroup = groupBookings.length > 1
   const classLabel = session ? (CLASS_LABELS[session.classType] ?? session.classType) : booking.classType
   const address = classAddress(session?.classType ?? booking.classType, await getClassSettings())

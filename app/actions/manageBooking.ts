@@ -11,6 +11,8 @@ import { classStartUtc } from "@/lib/studioTime";
 import { rateLimit } from "@/lib/rateLimit";
 import { isRefundEligible, REFUND_GRACE_MINUTES, REFUND_CUTOFF_HOURS } from "@/lib/refundPolicy";
 import { LIMITS, recentAutoRefunds, notify } from "@/lib/abuse";
+import { challengeRefundState } from "@/lib/challengeData";
+import { CHALLENGE_REFUND_MESSAGE } from "@/lib/challenge";
 
 // Public, token-gated self-service booking management. The management token (a 32-byte
 // random value, see lib/token.ts) is the sole credential — knowing it proves ownership of
@@ -55,6 +57,19 @@ export async function cancelOwnBooking(token: string) {
   const data = await getBookingByToken(token);
   if (!data) return { success: false, error: "Booking not found" };
   const { booking, session, groupBookings } = data;
+
+  // 12-Class Challenge: full refund only in the first 30 minutes after paying, with the abuse
+  // guards in challengeRefundCheck (once per person, not after a class started or a transfer).
+  // Refunds the whole pass (all 12 dates) and frees the seats + the pass for someone else.
+  if (booking.bookingType === "challenge" || booking.bookingType === "challenge_pass") {
+    const { check } = await challengeRefundState(booking.paymentId);
+    if (!check.ok) return { success: false, error: CHALLENGE_REFUND_MESSAGE[check.reason] };
+    const res = await refundBookingPayment(booking.id, "Challenge refund within 30 minutes of purchase");
+    if (res.success) {
+      notify("12-Class Challenge refunded", `${booking.name} (${booking.email ?? "no email"}, ${booking.phone}) cancelled their challenge within 30 minutes of paying. Full refund sent automatically; the pass and all 12 seats are free again.`).catch(() => {});
+    }
+    return res;
+  }
 
   // For a Monthly Pass, cancelling refunds and releases the whole group in one shot (see
   // refundBookingPayment), so eligibility must reflect the whole pass: any date already

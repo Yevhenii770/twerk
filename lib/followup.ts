@@ -68,6 +68,7 @@ export async function runFirstClassFollowups(opts: { dryRun?: boolean } = {}): P
     // legacy "pending" rows are old pre-payment bookings of real students → not new
     else if (mine.some(h => (h.status === "paid" || h.status === "pending") && h.date < session.date)) reason = "not their first class";
     else if (booking.bookingType === "monthly") reason = "bought a Monthly Pass";
+    else if (booking.bookingType === "challenge") reason = "in the 12-Class Challenge";
     else if (mine.some(h => h.status === "paid" && h.date >= today)) reason = "already booked again";
 
     const markDone = async () => {

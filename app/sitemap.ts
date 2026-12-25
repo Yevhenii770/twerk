@@ -1,3 +1,5 @@
+import { challengePhase } from '@/lib/challenge'
+import { studioTodayIso } from '@/lib/studioTime'
 import { MetadataRoute } from 'next'
 import { getSchedule } from '@/lib/dal'
 import { GUIDES } from '@/lib/guides'
@@ -19,6 +21,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/classes/twerk`,               lastModified: scheduleUpdated, changeFrequency: 'weekly',  priority: 0.9  },
     { url: `${base}/classes/high-heels`,          lastModified: scheduleUpdated, changeFrequency: 'weekly',  priority: 0.9  },
     { url: `${base}/dance-classes-portland`,      lastModified: scheduleUpdated, changeFrequency: 'weekly',  priority: 0.8  },
+    // 12-Class Challenge: listed only until sign-ups close.
+    ...(challengePhase(studioTodayIso()) !== 'closed' ? [{ url: `${base}/new-year-challenge`, lastModified: '2026-12-25', changeFrequency: 'daily' as const, priority: 0.8 }] : []),
     { url: `${base}/book`,                        lastModified: scheduleUpdated, changeFrequency: 'daily',   priority: 0.8  },
     { url: `${base}/private-lessons`,             lastModified: '2026-11-11',    changeFrequency: 'monthly', priority: 0.6  },
     { url: `${base}/instructor`,                  lastModified: '2026-11-16',    changeFrequency: 'monthly', priority: 0.6  },

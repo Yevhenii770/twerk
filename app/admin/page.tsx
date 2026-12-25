@@ -9,6 +9,9 @@ import ClosuresPanel from "@/components/admin/ClosuresPanel";
 import { getClosuresForAdmin } from "@/app/actions/closures";
 import { CLASS_STATIC, CLASS_IDS } from "@/lib/classes";
 import Link from "next/link";
+import ChallengePanel from "@/components/admin/ChallengePanel";
+import { getChallengeAdminData } from "@/app/actions/challenge";
+import { CHALLENGE } from "@/lib/challenge";
 
 const CLASS_LABELS: Record<string, string> = {
   twerk: "Twerk",
@@ -27,6 +30,7 @@ export default async function AdminPage() {
   if (!currentUser || currentUser.role !== "admin") redirect("/");
 
   const [roster, legacyBookings, classSettings, closureRows] = await Promise.all([getAdminSessionRoster(), getLegacyBookings(), getClassSettings(), getClosuresForAdmin()]);
+  const challenge = await getChallengeAdminData();
 
   const totalUpcomingPaid = roster.reduce((sum, r) => sum + r.attendees.filter(a => a.status === "paid").length, 0);
   const totalUpcomingSpots = roster.reduce((sum, r) => sum + r.session.capacity, 0);
@@ -56,6 +60,9 @@ export default async function AdminPage() {
           <Link href="/admin/messages" style={{ fontSize: 11, color: "#C9A96E", textDecoration: "none", border: "1px solid #C9A96E", padding: "7px 14px", flex: 1, textAlign: "center", letterSpacing: "0.05em", textTransform: "uppercase", fontWeight: 700 }}>
             Messages
           </Link>
+          <Link href="/admin/emails" style={{ fontSize: 11, color: "#C9A96E", textDecoration: "none", border: "1px solid #C9A96E", padding: "7px 14px", flex: 1, textAlign: "center", letterSpacing: "0.05em", textTransform: "uppercase", fontWeight: 700 }}>
+            Emails
+          </Link>
           <Link href="/admin/password" style={{ fontSize: 11, color: "#CCC", textDecoration: "none", border: "1px solid #555", padding: "7px 14px", flex: 1, textAlign: "center", letterSpacing: "0.05em", textTransform: "uppercase", fontWeight: 700 }}>
             Password
           </Link>
@@ -73,6 +80,7 @@ export default async function AdminPage() {
           <Link href="/admin/schedule" style={{ fontSize: 12, color: "#C9A96E", textDecoration: "none", border: "1px solid #C9A96E", padding: "6px 14px" }}>Edit Schedule</Link>
           <Link href="/admin/classes" style={{ fontSize: 12, color: "#C9A96E", textDecoration: "none", border: "1px solid #C9A96E", padding: "6px 14px" }}>Class Photos</Link>
           <Link href="/admin/messages" style={{ fontSize: 12, color: "#C9A96E", textDecoration: "none", border: "1px solid #C9A96E", padding: "6px 14px" }}>Messages</Link>
+          <Link href="/admin/emails" style={{ fontSize: 12, color: "#C9A96E", textDecoration: "none", border: "1px solid #C9A96E", padding: "6px 14px" }}>Emails</Link>
           <Link href="/admin/export" style={{ fontSize: 12, color: "#C9A96E", textDecoration: "none", border: "1px solid #C9A96E", padding: "6px 14px" }}>Export CSV</Link>
           <Link href="/admin/password" style={{ fontSize: 12, color: "#CCC", textDecoration: "none", border: "1px solid #555", padding: "6px 14px" }}>Change Password</Link>
           <Link href="/" style={{ fontSize: 12, color: "#fff", textDecoration: "none", border: "1px solid #555", padding: "6px 14px" }}>← Site</Link>
@@ -109,6 +117,15 @@ export default async function AdminPage() {
             />
           ))}
         </div>
+
+        {challenge && (
+          <>
+            <h2 style={{ fontSize: 14, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 16 }}>
+              12-Class Challenge
+            </h2>
+            <ChallengePanel passes={challenge.passes} waitlist={challenge.waitlist} left={challenge.left} cap={CHALLENGE.totalPasses} />
+          </>
+        )}
 
         <h2 style={{ fontSize: 14, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 16 }}>
           Vacation &amp; Closed Dates

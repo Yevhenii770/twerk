@@ -25,7 +25,7 @@ function offsetMinutesAt(instant: Date, timeZone: string): number {
  * enough to shift a "24 hours before class" cutoff by most of a day.
  */
 export function classStartUtc(date: string, time: string): Date {
-  const guess = new Date(`${date}T${time}:00Z`);
+  const guess = new Date(`${date}T${time.slice(0, 5)}:00Z`); // "19:00" or "19:00:00"
   const offsetMinutes = offsetMinutesAt(guess, STUDIO_TIMEZONE);
   return new Date(guess.getTime() - offsetMinutes * 60_000);
 }

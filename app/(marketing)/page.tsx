@@ -13,6 +13,9 @@ import { getGoogleReviews } from '@/lib/reviews'
 import { homeFaqs, faqSchema } from '@/lib/seoContent'
 import { MAIN_POSTAL_ADDRESS, classAddress } from '@/lib/studio'
 import { getUpcomingClosures, closureNotice } from '@/lib/closures'
+import { CHALLENGE, challengePhase, fmtShort } from '@/lib/challenge'
+import ChallengeBanner from '@/components/ChallengeBanner'
+import { studioTodayIso } from '@/lib/studioTime'
 
 export async function generateMetadata(): Promise<Metadata> {
   const [schedule, classSettings] = await Promise.all([getSchedule(), getClassSettings()])
@@ -55,6 +58,8 @@ const instaOverlay = (
 )
 
 export default async function HomePage() {
+  // 12-Class Challenge promos: teaser before sign-ups, sale while open, gone after.
+  const chalPhase = challengePhase(studioTodayIso())
   const [instaPosts, schedule, photoPositions, reviewsData, closureList] = await Promise.all([fetchInstagramPosts(), getSchedule(), getClassSettings(), getGoogleReviews(), getUpcomingClosures()])
   const { reviews, rating: googleRating, totalCount: googleReviewCount } = reviewsData
   const scheduleDays = [...schedule].sort((a, b) => a.dayOfWeek - b.dayOfWeek).map(s => DAY_SHORT[s.dayOfWeek]).join(' · ')
@@ -108,6 +113,11 @@ export default async function HomePage() {
         </div>
         <div className="mk-hero-overlay" />
         <div className="mk-hero-content">
+          {chalPhase !== 'closed' && (
+            <Link href="/new-year-challenge" className="mk-hero-promo">
+              ✨ <b>12-Class Dance Challenge</b> · ${CHALLENGE.price}<span> · {chalPhase === 'open' ? `until ${fmtShort(CHALLENGE.salesClose)}` : `sign-ups open ${fmtShort(CHALLENGE.salesOpen)}`}</span> →
+            </Link>
+          )}
           <p className="mk-hero-tag">Portland, OR · Est. 2024</p>
           <h1 className="mk-hero-title">
             <span className="sr-only">Dance Classes in Portland, OR — Twerk &amp; High Heels — </span>
@@ -260,6 +270,7 @@ export default async function HomePage() {
           <p className="mk-eyebrow">Transparent pricing</p>
           <h2 className="mk-section-title">Simple &amp; Clear</h2>
         </div>
+        <ChallengeBanner phase={chalPhase} />
         <div className="pricing-cols" style={{ gridTemplateColumns: '1fr', maxWidth: 460, margin: '0 auto' }}>
           <div className="pcol">
             <p className="pcol-name">All Classes</p>

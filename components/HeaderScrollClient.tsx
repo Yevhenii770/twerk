@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 
-export default function HeaderScrollClient({ user }: { user?: { role: string } | null }) {
+export default function HeaderScrollClient({ user, challenge = false }: { user?: { role: string } | null; challenge?: boolean }) {
   const pathname = usePathname()
   const isHome = pathname === '/'
   const [scrolled, setScrolled] = useState(!isHome)
@@ -79,6 +79,7 @@ export default function HeaderScrollClient({ user }: { user?: { role: string } |
           </div>
           <Link href="/#schedule" onClick={scrollTo('schedule')}>Schedule</Link>
           <Link href="/#pricing" onClick={scrollTo('pricing')}>Pricing</Link>
+          {challenge && <Link href="/new-year-challenge" className="nav-challenge">Challenge ✨</Link>}
           <Link href="/#about" onClick={scrollTo('about')}>Studio</Link>
         </nav>
 
@@ -109,6 +110,7 @@ export default function HeaderScrollClient({ user }: { user?: { role: string } |
         <Link href="/classes/high-heels" onClick={close} style={{ fontSize: 20, paddingLeft: 20, color: 'var(--mid)' }}>— High Heels</Link>
         <Link href="/#schedule" onClick={scrollTo('schedule')}>Schedule</Link>
         <Link href="/#pricing" onClick={scrollTo('pricing')}>Pricing</Link>
+        {challenge && <Link href="/new-year-challenge" onClick={close} style={{ color: 'var(--pink)' }}>12-Class Challenge ✨</Link>}
         <Link href="/#about" onClick={scrollTo('about')}>Studio</Link>
         {user && (
           <Link href={'/admin'} onClick={close}>
