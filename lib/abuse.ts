@@ -1,6 +1,6 @@
 import { db } from "@/db";
-import { bookings, payments } from "@/db/schema";
-import { and, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm";
+import { bookings, emailLog, payments } from "@/db/schema";
+import { and, eq, gte, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import { sendAdminAlertEmail } from "@/lib/email";
 import { alertAdminError } from "@/lib/alerts";
 
@@ -17,6 +17,7 @@ export const LIMITS = {
   seatsPerSession: 2,        // "me + a friend", not the whole class
   siteDeclinesPerHour: 5,    // whole site → looks like card testing → alert
   autoRefundsPer30Days: 2,   // per email / phone / card; beyond → admin reviews the refund
+  siteRefundsPerDay: 5,      // whole site, last 24h → alert (owner 2026-12-25)
 } as const;
 
 const HOUR = 60 * 60 * 1000;
@@ -107,6 +108,37 @@ export async function recentAutoRefunds(p: { email: string | null; phone: string
     .from(payments)
     .where(and(or(...conds), eq(payments.status, "refunded"), gte(payments.updatedAt, new Date(Date.now() - 30 * 24 * HOUR))));
   return row?.n ?? 0;
+}
+
+export const REFUND_SPIKE_SUBJECT = "Refund spike on bounce-lab.com";
+
+/** Payments refunded through Square across the whole site in the last 24 hours (each one costs the fee). */
+export async function siteRefundsLast24h(): Promise<number> {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(payments)
+    .where(and(eq(payments.status, "refunded"), gte(payments.updatedAt, new Date(Date.now() - 24 * HOUR))));
+  return row?.n ?? 0;
+}
+
+/**
+ * After a customer cancels with a refund: one alert per 24h when the whole site crosses
+ * LIMITS.siteRefundsPerDay. Each refund costs the Square fee, so a burst can mean a bot
+ * paying and cancelling. Deduped through email_log so it never floods the inbox.
+ */
+export async function afterSelfRefund() {
+  try {
+    const n = await siteRefundsLast24h();
+    if (n < LIMITS.siteRefundsPerDay) return;
+    const [recent] = await db.select({ id: emailLog.id }).from(emailLog)
+      .where(and(like(emailLog.subject, `%${REFUND_SPIKE_SUBJECT}%`), gte(emailLog.createdAt, new Date(Date.now() - 24 * HOUR))))
+      .limit(1);
+    if (recent) return;
+    await notify(
+      REFUND_SPIKE_SUBJECT,
+      `${n} refunds on the site in the last 24 hours (this count includes any refunds you made yourself in admin). Square keeps its fee on every refund, so many pay-and-cancel refunds in a row can mean a bot. Check Admin → Bookings and Square → Transactions: same names, emails or cards repeating? If it looks wrong, tell Claude. One alert per day at most.`,
+    );
+  } catch (e) {
+    await alertAdminError("afterSelfRefund", e);
+  }
 }
 
 export async function notify(subject: string, body: string) {

@@ -10,7 +10,7 @@ import { refundBookingPayment } from "@/lib/refund";
 import { classStartUtc } from "@/lib/studioTime";
 import { rateLimit } from "@/lib/rateLimit";
 import { isRefundEligible, REFUND_GRACE_MINUTES, REFUND_CUTOFF_HOURS } from "@/lib/refundPolicy";
-import { LIMITS, recentAutoRefunds, notify } from "@/lib/abuse";
+import { LIMITS, recentAutoRefunds, notify, afterSelfRefund } from "@/lib/abuse";
 import { challengeRefundState } from "@/lib/challengeData";
 import { CHALLENGE_REFUND_MESSAGE } from "@/lib/challenge";
 
@@ -66,6 +66,7 @@ export async function cancelOwnBooking(token: string) {
     if (!check.ok) return { success: false, error: CHALLENGE_REFUND_MESSAGE[check.reason] };
     const res = await refundBookingPayment(booking.id, "Challenge refund within 30 minutes of purchase");
     if (res.success) {
+      await afterSelfRefund();
       notify("12-Class Challenge refunded", `${booking.name} (${booking.email ?? "no email"}, ${booking.phone}) cancelled their challenge within 30 minutes of paying. Full refund sent automatically; the pass and all 12 seats are free again.`).catch(() => {});
     }
     return res;
@@ -131,5 +132,7 @@ export async function cancelOwnBooking(token: string) {
     return { success: true };
   }
 
-  return refundBookingPayment(booking.id, "Customer self-service cancellation");
+  const res = await refundBookingPayment(booking.id, "Customer self-service cancellation");
+  if (res.success) await afterSelfRefund();
+  return res;
 }
