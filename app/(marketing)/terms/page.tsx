@@ -1,4 +1,9 @@
 import type { Metadata } from 'next'
+import { getClassSettings } from '@/lib/dal'
+import { classAddress, STUDIO_PHONE } from '@/lib/studio'
+import { CLASS_IDS, CLASS_STATIC } from '@/lib/classes'
+import { CHALLENGE, CHALLENGE_CANCEL_HOURS, CHALLENGE_REFUND_MINUTES } from '@/lib/challenge'
+import { REFUND_CUTOFF_HOURS, REFUND_GRACE_MINUTES } from '@/lib/refundPolicy'
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -6,13 +11,15 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://bounce-lab.com/terms' },
 }
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const settings = await getClassSettings()
+  const tel = `tel:+1${STUDIO_PHONE.replace(/\D/g, '')}`
   return (
     <section className="legal-page">
       <div className="legal-header">
         <p className="mk-eyebrow">Legal</p>
         <h1 className="mk-section-title">Terms of Service</h1>
-        <p className="legal-updated">Last updated: June 18, 2026</p>
+        <p className="legal-updated">Last updated: December 25, 2026</p>
       </div>
       <div className="legal-content">
         <p>Welcome to bounce lab Dance Studio. By using our website (bounce-lab.com) and booking classes, you agree to the following terms.</p>
@@ -26,10 +33,20 @@ export default function TermsPage() {
 
         <h2>Cancellation &amp; Refund Policy</h2>
         <ul>
-          <li>You may cancel or reschedule a class up to <strong>24 hours</strong> before the scheduled time at no charge.</li>
-          <li>Cancellations made less than 24 hours before class are non-refundable.</li>
-          <li>Monthly passes are non-refundable but classes can be rescheduled within the same month.</li>
-          <li>No-shows forfeit the class fee.</li>
+          <li><strong>Single classes:</strong> cancel up to <strong>{REFUND_CUTOFF_HOURS} hours</strong> before class for a full refund, right from the link in your confirmation email.</li>
+          <li><strong>Changed your mind right after booking?</strong> You can cancel for a full refund within <strong>{REFUND_GRACE_MINUTES} minutes</strong> of paying, as long as the class hasn&rsquo;t started.</li>
+          <li>Cancellations less than {REFUND_CUTOFF_HOURS} hours before class (after those {REFUND_GRACE_MINUTES} minutes) are non-refundable.</li>
+          <li><strong>Monthly Pass:</strong> cancel the whole pass for a full refund up to {REFUND_CUTOFF_HOURS} hours before your first class, or within {REFUND_GRACE_MINUTES} minutes of paying. After that it&rsquo;s non-refundable, but you can text us at <a href={tel}>{STUDIO_PHONE}</a> to move a date or switch to the other class.</li>
+          <li>Refunds go back to the card you paid with. No-shows forfeit the class fee.</li>
+        </ul>
+
+        <h2>{CHALLENGE.name}</h2>
+        <ul>
+          <li>{CHALLENGE.classes} classes, any mix of {CLASS_IDS.map(id => CLASS_STATIC[id].label).join(' and ')}. You book and manage your classes on your own challenge page.</li>
+          <li>Valid for <strong>{CHALLENGE.validWeeks} weeks</strong> from your first class. Classes not used in that time expire.</li>
+          <li>Cancel a booked class up to <strong>{CHALLENGE_CANCEL_HOURS} hours</strong> before it starts and it goes back to your balance.</li>
+          <li><strong>Full refund within {CHALLENGE_REFUND_MINUTES} minutes of purchase</strong>, as long as none of your classes has started. One refund per person. After {CHALLENGE_REFUND_MINUTES} minutes the challenge is non-refundable.</li>
+          <li>Can&rsquo;t continue? You can pass your remaining classes to a friend from your challenge page. A passed-on challenge can&rsquo;t be refunded.</li>
         </ul>
 
         <h2>Studio Rules</h2>
@@ -56,8 +73,8 @@ export default function TermsPage() {
         <h2>Contact</h2>
         <p>Questions about these terms? Reach out:</p>
         <ul>
-          <li>Phone: <a href="tel:+15034220858">(503) 422-0858</a></li>
-          <li>Studio: 1107 NE 9th Ave, Portland, OR 97232</li>
+          <li>Phone: <a href={tel}>{STUDIO_PHONE}</a></li>
+          {CLASS_IDS.map(id => <li key={id}>{CLASS_STATIC[id].label}: {classAddress(id, settings)}</li>)}
         </ul>
       </div>
     </section>

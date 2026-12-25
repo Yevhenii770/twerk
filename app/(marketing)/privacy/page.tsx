@@ -1,4 +1,7 @@
 import type { Metadata } from 'next'
+import { getClassSettings } from '@/lib/dal'
+import { classAddress, STUDIO_PHONE } from '@/lib/studio'
+import { CLASS_IDS, CLASS_STATIC } from '@/lib/classes'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -6,7 +9,8 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://bounce-lab.com/privacy' },
 }
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const settings = await getClassSettings()
   return (
     <section className="legal-page">
       <div className="legal-header">
@@ -59,8 +63,8 @@ export default function PrivacyPage() {
         <h2>Contact Us</h2>
         <p>If you have questions about this Privacy Policy or your personal data, contact us at:</p>
         <ul>
-          <li>Phone: <a href="tel:+15034220858">(503) 422-0858</a></li>
-          <li>Studio: 1107 NE 9th Ave, Portland, OR 97232</li>
+          <li>Phone: <a href={`tel:+1${STUDIO_PHONE.replace(/\D/g, '')}`}>{STUDIO_PHONE}</a></li>
+          {CLASS_IDS.map(id => <li key={id}>{CLASS_STATIC[id].label}: {classAddress(id, settings)}</li>)}
         </ul>
       </div>
     </section>
