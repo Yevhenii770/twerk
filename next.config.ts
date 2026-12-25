@@ -38,6 +38,8 @@ const nextConfig: NextConfig = {
       // The stretching class was retired but Google still shows the old URL (Search Console, Nov 2026).
       { source: '/classes/stretching', destination: '/dance-classes-portland', permanent: true },
       { source: '/favicon.ico', destination: '/favicon.png', permanent: true },
+      // Short link for the Instagram bio / stories: straight to the sign-up spot (Remind me before Jan 5, Join after).
+      { source: '/challenge', destination: '/new-year-challenge?utm_source=instagram&utm_medium=social&utm_campaign=ny_challenge#signup', permanent: false },
     ];
   },
   async headers() {

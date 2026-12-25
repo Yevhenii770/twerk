@@ -974,6 +974,11 @@ section[id].fade-in { transform: none; }
 #remind { scroll-margin-top: 110px; }
 #join { scroll-margin-top: 80px; }
 @media (max-width: 768px) { #remind { scroll-margin-top: 90px; } #join { scroll-margin-top: 76px; } }
+/* #signup = the one link for Instagram/ads: lands on "Remind me" before Jan 5 and on "Join" while sign-ups are open. */
+.nyc-anchor { display: block; height: 0; }
+.nyc-anchor--remind { scroll-margin-top: 110px; }
+.nyc-anchor--join { scroll-margin-top: 80px; }
+@media (max-width: 768px) { .nyc-anchor--remind { scroll-margin-top: 90px; } .nyc-anchor--join { scroll-margin-top: 76px; } }
 
 .nyc-hero-refund { font-size: 13px; font-weight: 600; color: #fff; margin-top: 10px; }
 .nyc-join-safe { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 12px; color: var(--dark); margin-top: 6px; line-height: 1.5; }

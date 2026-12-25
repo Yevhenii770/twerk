@@ -89,6 +89,7 @@ export default async function NewYearChallengePage() {
           </div>
           {phase === 'before' ? (
             <div id="remind" className="nyc-remind">
+              <span id="signup" className="nyc-anchor nyc-anchor--remind" aria-hidden="true" />
               <p className="nyc-remind-t">Sign-ups open {openLabel}. Only {CHALLENGE.totalPasses} passes available. Get a reminder:</p>
               <ChallengeWaitlistForm opensLabel={openLabel} dark />
             </div>
@@ -191,6 +192,7 @@ export default async function NewYearChallengePage() {
           Compact on purpose: "Join the Challenge" jumps here, and the button must be on that screen. */}
       {phase === 'open' && (
         <section className="nyc-join" id="join">
+          <span id="signup" className="nyc-anchor nyc-anchor--join" aria-hidden="true" />
           <div className="nyc-join-head">
             <h2 className="mk-section-title">Get your 12 classes</h2>
             <p className="nyc-join-spots">{spotsLabel(left)}</p>
