@@ -2,7 +2,7 @@ import { db } from "@/db";
 import { bookings, emailLog, payments } from "@/db/schema";
 import { and, eq, gte, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import { sendAdminAlertEmail } from "@/lib/email";
-import { alertAdminError } from "@/lib/alerts";
+import { alertAdmin, alertAdminError } from "@/lib/alerts";
 
 /**
  * Anti-abuse limits for checkout and self-service refunds (owner-approved 2026-11-22).
@@ -144,6 +144,6 @@ export async function afterSelfRefund() {
 export async function notify(subject: string, body: string) {
   await Promise.all([
     sendAdminAlertEmail(subject, body),
-    alertAdminError(subject, body),
+    alertAdmin(subject, body),
   ]);
 }

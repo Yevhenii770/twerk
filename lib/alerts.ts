@@ -23,3 +23,16 @@ export async function alertAdminError(context: string, error: unknown): Promise<
     body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
   }).catch(() => {});
 }
+
+/** Owner heads-up (not an error): same Telegram bot, "⚠️ title" + text. Never throws. */
+export async function alertAdmin(title: string, body: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return;
+  const text = `⚠️ <b>${escapeHtml(title)}</b>\n${escapeHtml(body).slice(0, 1500)}`;
+  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
+  }).catch(() => {});
+}

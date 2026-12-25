@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const state = { refunds: 0, recentAlert: false, call: 0 }
 const notified: string[] = []
 vi.mock('@/lib/email', () => ({ sendAdminAlertEmail: async (s: string) => { notified.push(s) } }))
-vi.mock('@/lib/alerts', () => ({ alertAdminError: async () => {} }))
+vi.mock('@/lib/alerts', () => ({ alertAdminError: async () => {}, alertAdmin: async () => {} }))
 vi.mock('@/db', () => {
   const chain = (result: () => unknown) => {
     const c: Record<string, unknown> = {}
