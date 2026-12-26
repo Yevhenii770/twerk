@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import MetaPixel from "@/components/MetaPixel";
+import SourceTracker from "@/components/SourceTracker";
+import Clarity from "@/components/Clarity";
 import { getSchedule, getClassSettings } from "@/lib/dal";
 import { DAY_NAMES, CLASS_IDS, CLASS_STATIC, ID_TO_SLUG, classPrices, formatSlot, parseTimeRange } from "@/lib/classes";
 import { MAIN_POSTAL_ADDRESS } from "@/lib/studio";
@@ -162,6 +164,8 @@ export default async function RootLayout({
         className={`${cormorant.variable} ${montserrat.variable} font-sans antialiased`}
       >
         <MetaPixel />
+        <Clarity />
+        <SourceTracker />
         {children}
         <Toaster
           position="top-right"

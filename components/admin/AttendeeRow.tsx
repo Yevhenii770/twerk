@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { cancelPaidBooking, refundPaidBooking, markAttendance, updateBookingContact } from '@/app/actions/adminBooking'
 import type { Booking } from '@/db/schema'
+import { sourceLabel } from '@/lib/attribution'
 
 const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   paid: { bg: '#D4EDDA', color: '#155724' },
@@ -11,15 +12,6 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   refunded: { bg: '#F0E68C', color: '#5C4E00' },
   refund_review: { bg: '#FFE0B2', color: '#8A4B00' },
   failed: { bg: '#F8D7DA', color: '#721C24' },
-}
-
-const SOURCE_LABELS: Record<string, string> = {
-  'email-followup': 'thank-you email (came back)',
-  'email-friend': 'friend’s link in the thank-you email',
-}
-function sourceLabel(src: string) {
-  if (src.startsWith('guide-')) return `guide “${src.slice(6).replace(/-/g, ' ')}”`
-  return SOURCE_LABELS[src] ?? src
 }
 
 export default function AttendeeRow({ booking }: { booking: Booking }) {

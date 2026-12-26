@@ -10,6 +10,7 @@ import { getClosuresForAdmin } from "@/app/actions/closures";
 import { CLASS_STATIC, CLASS_IDS } from "@/lib/classes";
 import Link from "next/link";
 import ChallengePanel from "@/components/admin/ChallengePanel";
+import SourcesPanel from "@/components/admin/SourcesPanel";
 import { getChallengeAdminData } from "@/app/actions/challenge";
 import { CHALLENGE } from "@/lib/challenge";
 
@@ -103,6 +104,7 @@ export default async function AdminPage() {
       </div>
 
       <div className="p-4 md:p-8">
+        <SourcesPanel />
         <h2 style={{ fontSize: 14, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 16 }}>
           Pricing &amp; Studio Address
         </h2>

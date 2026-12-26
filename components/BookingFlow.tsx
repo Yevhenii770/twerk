@@ -1,4 +1,5 @@
 'use client'
+import { currentSource } from '@/components/SourceTracker'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -90,13 +91,8 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
   }, [])
   // ?from=<tag> (guide boxes, QR sign, Instagram…): kept for this tab so it survives class/date
   // changes, and saved on the booking so the admin sees where the student came from.
-  const [source] = useState<string | undefined>(() => {
-    const fromUrl = searchParams.get('from') || undefined
-    try {
-      if (fromUrl) sessionStorage.setItem('bl_from', fromUrl)
-      return fromUrl ?? sessionStorage.getItem('bl_from') ?? undefined
-    } catch { return fromUrl }
-  })
+  // Where they came from (UTM / ?from= / referrer), remembered across visits by SourceTracker.
+  const [source] = useState<string | undefined>(() => typeof window === 'undefined' ? undefined : currentSource())
   const paramClass = (presetSession?.classType ?? searchParams.get('class')) as ClassId | null
   const hasPresetClass = Boolean(paramClass && CLASS_IDS.includes(paramClass))
 
@@ -282,6 +278,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
     if (!firstName.trim() || !lastName.trim()) { setDetailsError('Please enter your first and last name'); return false }
     if (!/^\S+@\S+\.\S+$/.test(email)) { setDetailsError('Please enter a valid email'); return false }
     if (phone.length !== 10) { setDetailsError('Please enter a valid phone number'); return false }
+    if (!heard) { setDetailsError('Please tell us how you heard about us'); return false }
     setDetailsError(null)
     try { localStorage.setItem('bl_contact', JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone })) } catch {}
     return true
@@ -314,7 +311,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             email: email.trim(),
             phone: `+1 ${phoneDisplay}`,
             notes: notes.trim() || undefined,
-            heardFrom: (heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard) || undefined,
+            heardFrom: heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard,
             source,
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
@@ -328,7 +325,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             email: email.trim(),
             phone: `+1 ${phoneDisplay}`,
             notes: notes.trim() || undefined,
-            heardFrom: (heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard) || undefined,
+            heardFrom: heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard,
             source,
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
@@ -341,7 +338,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             email: email.trim(),
             phone: `+1 ${phoneDisplay}`,
             notes: notes.trim() || undefined,
-            heardFrom: (heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard) || undefined,
+            heardFrom: heard === 'Other' ? (heardOther.trim() ? `Other: ${heardOther.trim()}` : 'Other') : heard,
             source,
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
@@ -579,7 +576,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
               <input type="tel" placeholder="(555) 123-4567" value={phoneDisplay} onChange={e => handlePhoneChange(e.target.value)} style={inputStyle} />
             </div>
             <div>
-              <label style={labelStyle}>How did you hear about us? (optional)</label>
+              <label style={labelStyle}>How did you hear about us?</label>
               <select value={heard} onChange={e => setHeard(e.target.value)} style={{ ...inputStyle, color: heard ? 'var(--dark)' : 'var(--mid)' }}>
                 <option value="">Choose one</option>
                 {HEARD_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
@@ -884,7 +881,7 @@ function InputField({ label, value, onChange, placeholder, type = 'text' }: {
   )
 }
 
-const HEARD_OPTIONS = ['Google search', 'Google Maps', 'Instagram', 'TikTok', 'ChatGPT or another AI', 'A friend', 'Yelp', 'Walked by the studio', 'Other']
+const HEARD_OPTIONS = ['Google search', 'Google Maps', 'Instagram', 'TikTok', 'ChatGPT or another AI', 'A friend', 'Email from bounce lab', 'Another dance studio', 'Yelp', 'Wellhub', 'Walked by the studio', 'Other']
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--mid)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 6 }
 // 16px avoids iOS Safari's auto-zoom-on-focus behavior for inputs below that size.
 const inputStyle: React.CSSProperties = { width: '100%', padding: '14px 16px', border: '1px solid var(--border)', outline: 'none', fontFamily: 'inherit', fontSize: 16, color: 'var(--dark)', background: '#fff', boxSizing: 'border-box' }

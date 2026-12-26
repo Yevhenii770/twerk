@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { bookings, classScheduleInterest, classSessions, payments } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { cleanSource } from "@/lib/attribution";
 import { headers } from "next/headers";
 import { revalidateTag } from "next/cache";
 import crypto from "crypto";
@@ -37,8 +38,8 @@ const Person = {
 const ChallengeCheckoutSchema = z.object({
   ...Person,
   notes: z.string().trim().max(500).optional().or(z.literal("")),
-  source: z.string().max(200).optional(),
-  heardFrom: z.string().max(200).optional(),
+  source: z.string().max(300).optional(),
+  heardFrom: z.string().trim().min(1, "Please tell us how you heard about us").max(200),
   sourceId: z.string().min(1),
   idempotencyKey: z.string().uuid(),
   turnstileToken: z.string().max(4096).optional(),
@@ -46,11 +47,6 @@ const ChallengeCheckoutSchema = z.object({
 
 export type ChallengeCheckoutInput = z.infer<typeof ChallengeCheckoutSchema>;
 type Result = { success: true; bookingId: number; managementToken: string } | { success: false; error: string };
-
-function cleanSource(s?: string): string | null {
-  const v = (s ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 80);
-  return v || null;
-}
 
 async function clientIp() {
   const hdrs = await headers();

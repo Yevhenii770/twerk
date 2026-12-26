@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { bookings, payments } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { cleanSource } from "@/lib/attribution";
 import { headers } from "next/headers";
 import { revalidateTag } from "next/cache";
 import { getSessionById, getUpcomingSessions, isSoldOut } from "@/lib/sessions";
@@ -28,11 +29,6 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import crypto from "crypto";
 
 /** "?from=" tag → safe short label; never blocks a payment (bad input just becomes null). */
-function cleanSource(s?: string): string | null {
-  const v = (s ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 80);
-  return v || null;
-}
-
 const CheckoutSchema = z.object({
   sessionId: z.number().int().positive(),
   firstName: z.string().trim().min(1, "First name is required").max(60),
@@ -40,8 +36,8 @@ const CheckoutSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(120),
   phone: z.string().trim().regex(/^[\d\s\-+()]{10,}$/, "Enter a valid phone number"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
-  source: z.string().max(200).optional(),
-  heardFrom: z.string().max(200).optional(),
+  source: z.string().max(300).optional(),
+  heardFrom: z.string().trim().min(1, "Please tell us how you heard about us").max(200),
   sourceId: z.string().min(1),
   idempotencyKey: z.string().uuid(),
   turnstileToken: z.string().max(4096).optional(),
@@ -235,8 +231,8 @@ const MonthlyCheckoutSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(120),
   phone: z.string().trim().regex(/^[\d\s\-+()]{10,}$/, "Enter a valid phone number"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
-  source: z.string().max(200).optional(),
-  heardFrom: z.string().max(200).optional(),
+  source: z.string().max(300).optional(),
+  heardFrom: z.string().trim().min(1, "Please tell us how you heard about us").max(200),
   sourceId: z.string().min(1),
   idempotencyKey: z.string().uuid(),
   turnstileToken: z.string().max(4096).optional(),

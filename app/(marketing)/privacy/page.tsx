@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
       <div className="legal-header">
         <p className="mk-eyebrow">Legal</p>
         <h1 className="mk-section-title">Privacy Policy</h1>
-        <p className="legal-updated">Last updated: June 18, 2026</p>
+        <p className="legal-updated">Last updated: December 25, 2026</p>
       </div>
       <div className="legal-content">
         <p>bounce lab Dance Studio (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) operates the website bounce-lab.com. This Privacy Policy explains how we collect, use, and protect your personal information when you use our website or book a class.</p>
@@ -51,6 +51,7 @@ export default async function PrivacyPage() {
 
         <h2>Cookies</h2>
         <p>Our website uses essential cookies to maintain your session and preferences. We also use the Meta Pixel and Meta Conversions API to measure how our ads perform. When you book a class, we share a hashed (encrypted) version of your email, phone number and name with Meta, along with the booking amount, so Meta can attribute the booking to an ad. You can limit ad tracking in your browser or in your Facebook/Instagram ad settings.</p>
+        <p>We use Microsoft Clarity to see how visitors use our website (clicks, scrolling and anonymized session replays) so we can make booking easier. Clarity and Microsoft Advertising collect this data with cookies and similar technology. Payment card fields are never recorded. For more, see the <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer">Microsoft Privacy Statement</a>.</p>
 
         <h2>Your Rights</h2>
         <p>You have the right to:</p>
