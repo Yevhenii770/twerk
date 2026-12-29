@@ -36,6 +36,17 @@ function nextOccurrences(dayOfWeek: number, count: number): string[] {
  * getUpcomingSessions() below carries a short time-based revalidate instead, so newly
  * generated sessions become visible without needing a render-time tag invalidation.
  */
+// /book used to run this (a SELECT + bulk INSERT) on every page view, which kept the Neon database
+// awake around the clock. Sessions are generated 8 weeks ahead, so once every few hours per server
+// instance is plenty; the daily cron and schedule edits still call it directly.
+let lastEnsure = 0;
+const ENSURE_EVERY_MS = 6 * 60 * 60 * 1000;
+export async function ensureUpcomingSessionsThrottled(): Promise<void> {
+  if (Date.now() - lastEnsure < ENSURE_EVERY_MS) return;
+  lastEnsure = Date.now();
+  try { await ensureUpcomingSessions(); } catch (e) { lastEnsure = 0; throw e; }
+}
+
 export async function ensureUpcomingSessions(): Promise<void> {
   const [sched, classSettings, closureList] = await Promise.all([db.select().from(schedules), getClassSettings(), getUpcomingClosures()]);
 
@@ -88,7 +99,9 @@ const getUpcomingSessionsCached = unstable_cache(
       .orderBy(asc(classSessions.date), asc(classSessions.startTime));
   },
   ["upcoming-class-sessions"],
-  { tags: ["class-sessions"], revalidate: 60 }
+  // Every booking/admin change calls revalidateTag("class-sessions"), so this timer only matters
+  // for idle refreshes. Kept long so bot/visitor traffic does not wake the Neon database every minute.
+  { tags: ["class-sessions"], revalidate: 1800 }
 );
 
 /** Upcoming sessions still open for booking: today's class stays listed until

@@ -34,5 +34,5 @@ export const getUpcomingClosures = unstable_cache(
     return db.select().from(closures).where(gte(closures.endDate, today)).orderBy(asc(closures.startDate));
   },
   ["upcoming-closures"],
-  { tags: ["closures"], revalidate: 300 }
+  { tags: ["closures"], revalidate: 3600 } // closures actions call revalidateTag("closures")
 );

@@ -10,6 +10,8 @@ import { studioTodayIso } from "@/lib/studioTime";
 import { runFirstClassFollowups } from "@/lib/followup";
 import { runChallengeCampaign } from "@/lib/challengeCampaign";
 import { alertAdminError } from "@/lib/alerts";
+import { ensureUpcomingSessions } from "@/lib/sessions";
+import { revalidateTag } from "next/cache";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120; // challenge campaign days send a few dozen emails, 2 per second
@@ -32,6 +34,9 @@ export async function GET(req: NextRequest) {
     ? req.headers.get("authorization") === `Bearer ${secret}`
     : (req.headers.get("user-agent") ?? "").startsWith("vercel-cron/");
   if (!authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Keep the 8-week session calendar filled daily (the /book page now does this only every few hours).
+  try { await ensureUpcomingSessions(); revalidateTag("class-sessions"); } catch (e) { console.error("ensureUpcomingSessions in cron failed:", e); }
 
   const date = tomorrowInPortland();
   const rows = await db

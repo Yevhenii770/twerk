@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import BookingFlow from '@/components/BookingFlow'
 import type { Metadata } from 'next'
-import { ensureUpcomingSessions, getUpcomingSessions, findOffScheduleSessions } from '@/lib/sessions'
+import { ensureUpcomingSessionsThrottled, getUpcomingSessions, findOffScheduleSessions } from '@/lib/sessions'
 import { CLASS_STATIC, CLASS_IDS, type ClassId } from '@/lib/classes'
 import { getClassSettings, getSchedule } from '@/lib/dal'
 import type { ClassSession } from '@/db/schema'
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 export default async function BookPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const isChallengePlan = (await searchParams).plan === 'challenge'
-  await ensureUpcomingSessions()
+  await ensureUpcomingSessionsThrottled()
   const [allSessions, classSettings, schedule, closureList] = await Promise.all([getUpcomingSessions(), getClassSettings(), getSchedule(), getUpcomingClosures()])
   // Sessions left at an old weekly slot after a schedule change are closed by updateSchedule —
   // hide them instead of showing a confusing "Sold Out" date that the class no longer runs on.

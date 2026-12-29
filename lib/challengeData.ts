@@ -20,7 +20,7 @@ export async function challengeTakenNow(): Promise<number> {
 export const getChallengeSpotsLeft = unstable_cache(
   async () => spotsLeft(await challengeTakenNow()),
   ['challenge-spots-left'],
-  { tags: ['bookings'], revalidate: 60 },
+  { tags: ['bookings'], revalidate: 1800 }, // bookings tag is invalidated on every challenge purchase/refund
 )
 
 /**
