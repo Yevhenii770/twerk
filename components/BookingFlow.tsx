@@ -188,6 +188,9 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
         if (saved.lastName) setLastName(saved.lastName)
         if (saved.email) setEmail(saved.email)
         if (saved.phone) handlePhoneChange(saved.phone)
+        // Returning student: keep their earlier answer so they don't have to pick it again.
+        if (typeof saved.heard === 'string' && HEARD_OPTIONS.includes(saved.heard)) setHeard(saved.heard)
+        if (typeof saved.heardOther === 'string') setHeardOther(saved.heardOther.slice(0, 80))
       }
     } catch {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -324,7 +327,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
     if (phone.length !== 10) { setDetailsError('Please enter a valid phone number'); return false }
     if (!heard) { setDetailsError('Please tell us how you heard about us'); return false }
     setDetailsError(null)
-    try { localStorage.setItem('bl_contact', JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone })) } catch {}
+    try { localStorage.setItem('bl_contact', JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone, heard, heardOther: heard === 'Other' ? heardOther.trim() : '' })) } catch {}
     return true
   }
 
