@@ -166,7 +166,11 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
     setPromoError(null)
     try {
       const r = await checkPromoCode({ code, kind, email: email.trim(), phone })
-      if (r.ok) { setPromo({ code: r.code, amountOff: r.amountOff }); track('promo_applied', { code: r.code }) }
+      if (r.ok) {
+        setPromo({ code: r.code, amountOff: r.amountOff })
+        track('promo_applied', { code: r.code })
+        try { navigator.vibrate?.(18) } catch {}
+      }
       else { setPromo(null); setPromoError(r.error) }
     } catch {
       setPromoError('Couldn’t check the code. Please try again.')
@@ -663,21 +667,35 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
               <SummaryRow label="Location" value={isChallenge ? CLASS_IDS.map(id => `${CLASS_STATIC[id].label}: ${addresses[id] ?? classAddress(id)}`).join(' · ') : addresses[classType] ?? classAddress(classType)} />
               <SummaryRow label="Name" value={`${firstName} ${lastName}`} />
               {isChallenge && <SummaryRow label="Refund" value={`Full refund within ${CHALLENGE_REFUND_MINUTES} min · then transferable`} />}
-              {promoActive && <SummaryRow label={`Promo ${promo!.code}`} value={`−$${basePrice - payTotal}`} />}
+              {promoActive && <div className="bkf-promo-row"><SummaryRow label={`Promo ${promo!.code}`} value={`−$${basePrice - payTotal}`} /></div>}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 12, marginTop: 4 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--dark)' }}>Total</span>
                 <span style={{ fontSize: 22, fontFamily: 'var(--font-cormorant)', fontStyle: 'italic', fontWeight: 300, color: 'var(--dark)' }}>
-                  {promoActive && <s style={{ fontSize: 16, color: 'var(--mid)', marginRight: 8 }}>${basePrice}</s>}${payTotal}
+                  {promoActive ? (
+                    <>
+                      <span className="bkf-old" aria-label={`was $${basePrice}`}>${basePrice}</span>
+                      <CountPrice key={promo!.code} from={basePrice} to={payTotal} />
+                    </>
+                  ) : `$${payTotal}`}
                 </span>
               </div>
             </div>
             {!isChallenge && (
               <div className="bkf-promo">
                 {promoActive ? (
-                  <p className="bkf-promo-ok">
-                    ✓ {promo!.code} applied, ${basePrice - payTotal} off
-                    <button type="button" onClick={() => { setPromo(null); setPromoInput('') }} style={{ ...linkBtnStyle, marginLeft: 10, color: 'var(--mid)' }}>Remove</button>
-                  </p>
+                  <div className="bkf-promo-ok" role="status">
+                    <span className="bkf-stamp" aria-hidden="true">
+                      <span className="bkf-stamp-code">{promo!.code}</span>
+                      <span className="bkf-stamp-off">−${basePrice - payTotal}</span>
+                      {Array.from({ length: 14 }).map((_, i) => (
+                        <i key={i} className="bkf-spark" style={{ '--a': `${i * (360 / 14) + 8}deg`, '--d': `${[52, 66, 44][i % 3]}px`, '--t': `${(i % 4) * 25}ms` } as React.CSSProperties} />
+                      ))}
+                    </span>
+                    <span className="bkf-promo-msg">
+                      Code applied. You save ${basePrice - payTotal}.
+                      <button type="button" onClick={() => { setPromo(null); setPromoInput('') }} style={{ ...linkBtnStyle, marginLeft: 10, color: 'var(--mid)' }}>Remove</button>
+                    </span>
+                  </div>
                 ) : !promoOpen ? (
                   <button type="button" onClick={() => setPromoOpen(true)} style={{ ...linkBtnStyle, color: 'var(--mid)', fontSize: 12 }}>Have a promo code?</button>
                 ) : (
@@ -712,7 +730,31 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
                 )}
                 <style>{`
                   .bkf-promo{margin-top:12px;}
-                  .bkf-promo-ok{font-size:13px;color:var(--dark);font-weight:500;}
+                  .bkf-promo-ok{display:flex;align-items:center;gap:16px;padding:6px 0;}
+                  .bkf-promo-msg{font-size:13px;color:var(--dark);font-weight:500;animation:bkfFade .4s .35s both;}
+                  .bkf-stamp{position:relative;flex-shrink:0;display:inline-flex;flex-direction:column;align-items:center;padding:7px 12px 6px;
+                    border:2px dashed var(--pink);color:var(--pink);background:#fff;transform:rotate(-4deg);
+                    animation:bkfStamp .5s cubic-bezier(.2,1.6,.4,1) both;}
+                  .bkf-stamp-code{font-size:10px;letter-spacing:.2em;font-weight:700;}
+                  .bkf-stamp-off{font-family:var(--font-cormorant);font-style:italic;font-weight:600;font-size:24px;line-height:1;}
+                  .bkf-spark{position:absolute;z-index:2;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--pink);opacity:0;pointer-events:none;
+                    animation:bkfSpark .8s calc(.2s + var(--t)) cubic-bezier(.15,.7,.3,1) both;}
+                  .bkf-spark:nth-child(3n){background:#FF7BB5;width:5px;height:5px;margin:-2.5px;}
+                  .bkf-spark:nth-child(4n){background:var(--dark);width:4px;height:4px;margin:-2px;}
+                  .bkf-promo-row{animation:bkfRow .4s .1s both;overflow:hidden;}
+                  .bkf-old{position:relative;display:inline-block;font-size:16px;color:var(--mid);margin-right:10px;}
+                  .bkf-old::after{content:"";position:absolute;left:-3px;right:-3px;top:55%;height:1.5px;background:var(--pink);transform-origin:left;animation:bkfStrike .35s .3s both;}
+                  .bkf-new{display:inline-block;color:var(--pink);animation:bkfPop .45s .55s both;}
+                  @keyframes bkfStamp{0%{opacity:0;transform:scale(1.9) rotate(-14deg);}60%{opacity:1;}100%{opacity:1;transform:scale(1) rotate(-4deg);}}
+                  @keyframes bkfSpark{0%{opacity:1;transform:rotate(var(--a)) translateX(0) scale(1);}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3);}}
+                  @keyframes bkfStrike{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+                  @keyframes bkfPop{0%{transform:scale(1);}40%{transform:scale(1.18);}100%{transform:scale(1);}}
+                  @keyframes bkfFade{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:none;}}
+                  @keyframes bkfRow{from{opacity:0;max-height:0;}to{opacity:1;max-height:40px;}}
+                  @media (prefers-reduced-motion: reduce){
+                    .bkf-stamp,.bkf-promo-msg,.bkf-promo-row,.bkf-old::after,.bkf-new{animation:none !important;}
+                    .bkf-spark{display:none;}
+                  }
                   .bkf-promo-btn{padding:0 20px;background:var(--dark);color:#fff;border:none;font-family:inherit;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;cursor:pointer;}
                   .bkf-promo-btn:disabled{opacity:.6;cursor:default;}
                 `}</style>
@@ -924,6 +966,26 @@ function MonthlyUpsell({ price, dropin, onSwitch }: { price: number | null; drop
       `}</style>
     </button>
   )
+}
+
+/** Total counting down to the promo price (e.g. $100 → $80), like a register. */
+function CountPrice({ from, to }: { from: number; to: number }) {
+  const [shown, setShown] = useState(from)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(to); return }
+    let raf = 0
+    const start = performance.now() + 300
+    const dur = 650
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / dur))
+      const eased = 1 - Math.pow(1 - t, 3)
+      setShown(Math.round(from + (to - from) * eased))
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [from, to])
+  return <span className="bkf-new">${shown}</span>
 }
 
 function Stepper({ step }: { step: Step }) {
