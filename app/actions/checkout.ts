@@ -27,6 +27,7 @@ import { sendMetaPurchase } from "@/lib/metaCapi";
 import { checkoutBlockReason, afterDecline, normEmail, normPhone, LIMITS } from "@/lib/abuse";
 import { verifyTurnstile } from "@/lib/turnstile";
 import crypto from "crypto";
+import { findPromo, priceAfterPromo, promoAlreadyUsed, PROMO_MSG } from "@/lib/promo";
 
 /** "?from=" tag → safe short label; never blocks a payment (bad input just becomes null). */
 const CheckoutSchema = z.object({
@@ -236,6 +237,7 @@ const MonthlyCheckoutSchema = z.object({
   sourceId: z.string().min(1),
   idempotencyKey: z.string().uuid(),
   turnstileToken: z.string().max(4096).optional(),
+  promoCode: z.string().max(40).optional(),
 });
 
 export type MonthlyCheckoutInput = z.infer<typeof MonthlyCheckoutSchema>;
@@ -277,6 +279,13 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
   const monthlyPrice = classSettings[classType]?.monthlyPrice ?? classInfo.monthly;
   if (!monthlyPrice) return { success: false, error: "Monthly Pass isn't available for this class." };
 
+  // Promo code (one use per person, by email or phone). Checked before any seat is claimed.
+  const promo = data.promoCode?.trim() ? findPromo(data.promoCode) : null;
+  if (data.promoCode?.trim() && !promo) return { success: false, error: PROMO_MSG.invalid };
+  if (promo && await promoAlreadyUsed(promo.code, { email: data.email, phone: data.phone })) {
+    return { success: false, error: PROMO_MSG.used };
+  }
+
   const existingPayment = await db.select().from(payments).where(eq(payments.idempotencyKey, data.idempotencyKey)).limit(1);
   if (existingPayment[0]?.status === "completed") {
     const existingBooking = await db.select().from(bookings).where(eq(bookings.paymentId, existingPayment[0].id)).limit(1);
@@ -304,7 +313,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
   // Same release-on-any-failure guarantee as createPaidBookingImpl, above, applied to every
   // seat claimed for the pass: anything that throws before Square confirms the charge must give
   // all of them back, not just the ones covered by an explicit failure branch.
-  const amountCents = monthlyPrice * 100;
+  const amountCents = priceAfterPromo(monthlyPrice, promo) * 100;
   const claimedIds: number[] = [];
   let paymentRow: typeof payments.$inferSelect;
   try {
@@ -319,7 +328,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
 
     [paymentRow] = existingPayment[0]
       ? await db.update(payments)
-          .set({ status: "pending", amountCents, squarePaymentId: null, squareOrderId: null, updatedAt: new Date() })
+          .set({ status: "pending", amountCents, promoCode: promo?.code ?? null, squarePaymentId: null, squareOrderId: null, updatedAt: new Date() })
           .where(eq(payments.id, existingPayment[0].id))
           .returning()
       : await db.insert(payments).values({
@@ -329,6 +338,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
           buyerEmail: normEmail(data.email),
           buyerPhone: normPhone(data.phone),
           clientIp: ip,
+          promoCode: promo?.code ?? null,
         }).returning();
   } catch (err) {
     for (const id of claimedIds) await releaseSeat(id);
@@ -340,7 +350,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
     idempotencyKey: data.idempotencyKey,
     amountCents,
     buyerEmail: data.email,
-    note: `${CLASS_LABELS[classType] ?? classType} — Monthly Pass (${picks.length} classes)`,
+    note: `${CLASS_LABELS[classType] ?? classType} — Monthly Pass (${picks.length} classes)${promo ? ` · promo ${promo.code}` : ""}`,
   });
 
   if (!paymentResult.ok) {
@@ -406,6 +416,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
     classType,
     sessions: picks,
     amountCents,
+    promoCode: promo?.code,
   }).catch(() => {});
 
   sendTelegramMonthlyPassNotification({
@@ -414,6 +425,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
     classType,
     sessions: picks,
     amountCents,
+    promoCode: promo?.code,
   }).catch(() => {});
 
   await sendMetaPurchase({
@@ -430,7 +442,7 @@ async function createPaidMonthlyBookingImpl(input: MonthlyCheckoutInput): Promis
 }
 
 async function sendTelegramMonthlyPassNotification(data: {
-  name: string; phone: string; classType: string; sessions: { date: string; startTime: string }[]; amountCents: number;
+  name: string; phone: string; classType: string; sessions: { date: string; startTime: string }[]; amountCents: number; promoCode?: string;
 }) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -450,7 +462,7 @@ async function sendTelegramMonthlyPassNotification(data: {
     ``,
     `🗓  <b>${data.sessions.length} Classes</b>\n     ${dateList}`,
     ``,
-    `💵  <b>Paid</b>\n     $${(data.amountCents / 100).toFixed(2)}`,
+    `💵  <b>Paid</b>\n     $${(data.amountCents / 100).toFixed(2)}${data.promoCode ? ` (promo ${data.promoCode})` : ""}`,
     `</blockquote>`,
   ].join("\n");
 

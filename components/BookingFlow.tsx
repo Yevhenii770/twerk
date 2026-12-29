@@ -7,6 +7,7 @@ import type { ClassSession } from '@/db/schema'
 import { CLASS_STATIC, CLASS_IDS, ID_TO_SLUG, MONTHLY_PASS_SESSION_COUNT, nextBookableSessions, type ClassId } from '@/lib/classes'
 import { createPaidBooking, createPaidMonthlyBooking } from '@/app/actions/checkout'
 import { createPaidChallengeBooking } from '@/app/actions/challenge'
+import { checkPromoCode } from '@/app/actions/promo'
 import { squareWebPaymentsSdkUrl, squareApplicationId, squareLocationIdPublic } from '@/lib/square-client'
 import { track } from '@/lib/analytics'
 import { classAddress, passSwapNote } from '@/lib/studio'
@@ -50,9 +51,12 @@ declare global {
 
 interface SquarePayments {
   card: () => Promise<SquareCard>
-  paymentRequest: (req: { countryCode: string; currencyCode: string; total: { amount: string; label: string } }) => unknown
+  paymentRequest: (req: { countryCode: string; currencyCode: string; total: { amount: string; label: string } }) => SquarePaymentRequest
   applePay: (req: unknown) => Promise<SquareWallet>
   googlePay: (req: unknown) => Promise<SquareWallet>
+}
+interface SquarePaymentRequest {
+  update?: (opts: { total: { amount: string; label: string } }) => boolean
 }
 interface SquareWallet {
   attach?: (selector: string, opts?: Record<string, unknown>) => Promise<void>
@@ -113,6 +117,13 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [paying, setPaying] = useState(false)
   const [showContactHelp, setShowContactHelp] = useState(false)
+  // Promo code (Monthly Pass only; one use per person, checked on the server again at checkout).
+  const [promoOpen, setPromoOpen] = useState(false)
+  const [promoInput, setPromoInput] = useState('')
+  const [promo, setPromo] = useState<{ code: string; amountOff: number } | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [promoChecking, setPromoChecking] = useState(false)
+  const payReqRef = useRef<SquarePaymentRequest | null>(null)
 
   const cardRef = useRef<SquareCard | null>(null)
   const walletsRef = useRef<{ applePay?: SquareWallet; googlePay?: SquareWallet }>({})
@@ -136,6 +147,33 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
   const monthlySessions = useMemo(() => nextBookableSessions(sessions, MONTHLY_PASS_SESSION_COUNT), [sessions])
   const monthlyPrice = monthlyPrices[classType]
   const monthlyAvailable = monthlyPrice != null && monthlySessions.length === MONTHLY_PASS_SESSION_COUNT
+  const basePrice = isChallenge ? challenge!.price : isMonthly ? monthlyPrice ?? 0 : session?.price ?? 0
+  const promoActive = isMonthly && promo != null
+  const payTotal = promoActive ? Math.max(1, basePrice - promo!.amountOff) : basePrice
+
+  // A code only counts for the Monthly Pass: drop it if they switch to a single class or the challenge.
+  useEffect(() => { if (!isMonthly) setPromo(null) }, [isMonthly])
+
+  // Apple Pay / Google Pay sheet shows the total it was created with; keep it in step with the code.
+  useEffect(() => {
+    try { payReqRef.current?.update?.({ total: { amount: payTotal.toFixed(2), label: 'bounce lab' } }) } catch {}
+  }, [payTotal, cardReady])
+
+  const applyPromo = async (kind: BookingKind = bookingKind) => {
+    const code = promoInput.trim()
+    if (!code) { setPromoError('Enter a promo code'); return }
+    setPromoChecking(true)
+    setPromoError(null)
+    try {
+      const r = await checkPromoCode({ code, kind, email: email.trim(), phone })
+      if (r.ok) { setPromo({ code: r.code, amountOff: r.amountOff }); track('promo_applied', { code: r.code }) }
+      else { setPromo(null); setPromoError(r.error) }
+    } catch {
+      setPromoError('Couldn’t check the code. Please try again.')
+    } finally {
+      setPromoChecking(false)
+    }
+  }
 
   // Returning visitors: prefill name / email / phone from this browser (never required).
   useEffect(() => {
@@ -198,8 +236,9 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
       setCardReady(true)
 
       // Apple Pay / Google Pay — shown only where the device + domain support them.
-      const amount = (isChallenge ? challenge!.price : isMonthly ? monthlyPrice ?? 0 : session?.price ?? 0).toFixed(2)
+      const amount = payTotal.toFixed(2)
       const req = payments.paymentRequest({ countryCode: 'US', currencyCode: 'USD', total: { amount, label: 'bounce lab' } })
+      payReqRef.current = req
       try {
         const gp = await payments.googlePay(req)
         await gp.attach?.('#sq-gpay', { buttonColor: 'black', buttonType: 'long', buttonSizeMode: 'fill' })
@@ -226,6 +265,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
       cardRef.current = null
       walletsRef.current.googlePay?.destroy?.().catch(() => {})
       walletsRef.current = {}
+      payReqRef.current = null
       setWallets({})
       setCardReady(false)
     }
@@ -330,6 +370,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
             turnstileToken: turnstileToken.current || undefined,
+            promoCode: promoActive ? promo!.code : undefined,
           })
         : await createPaidBooking({
             sessionId: session!.id,
@@ -356,7 +397,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
 
       track('payment_success', {
         class_slug: ID_TO_SLUG[classType],
-        value: isChallenge ? challenge!.price : isMonthly ? monthlyPrice ?? undefined : session!.price,
+        value: payTotal,
         currency: 'USD',
         event_id: purchaseEventId(result.bookingId),
       })
@@ -622,11 +663,61 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
               <SummaryRow label="Location" value={isChallenge ? CLASS_IDS.map(id => `${CLASS_STATIC[id].label}: ${addresses[id] ?? classAddress(id)}`).join(' · ') : addresses[classType] ?? classAddress(classType)} />
               <SummaryRow label="Name" value={`${firstName} ${lastName}`} />
               {isChallenge && <SummaryRow label="Refund" value={`Full refund within ${CHALLENGE_REFUND_MINUTES} min · then transferable`} />}
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 12, marginTop: 4 }}>
+              {promoActive && <SummaryRow label={`Promo ${promo!.code}`} value={`−$${basePrice - payTotal}`} />}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 12, marginTop: 4 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--dark)' }}>Total</span>
-                <span style={{ fontSize: 22, fontFamily: 'var(--font-cormorant)', fontStyle: 'italic', fontWeight: 300, color: 'var(--dark)' }}>${isChallenge ? challenge!.price : isMonthly ? monthlyPrice : session!.price}</span>
+                <span style={{ fontSize: 22, fontFamily: 'var(--font-cormorant)', fontStyle: 'italic', fontWeight: 300, color: 'var(--dark)' }}>
+                  {promoActive && <s style={{ fontSize: 16, color: 'var(--mid)', marginRight: 8 }}>${basePrice}</s>}${payTotal}
+                </span>
               </div>
             </div>
+            {!isChallenge && (
+              <div className="bkf-promo">
+                {promoActive ? (
+                  <p className="bkf-promo-ok">
+                    ✓ {promo!.code} applied, ${basePrice - payTotal} off
+                    <button type="button" onClick={() => { setPromo(null); setPromoInput('') }} style={{ ...linkBtnStyle, marginLeft: 10, color: 'var(--mid)' }}>Remove</button>
+                  </p>
+                ) : !promoOpen ? (
+                  <button type="button" onClick={() => setPromoOpen(true)} style={{ ...linkBtnStyle, color: 'var(--mid)', fontSize: 12 }}>Have a promo code?</button>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        value={promoInput}
+                        onChange={e => { setPromoInput(e.target.value); setPromoError(null) }}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyPromo() } }}
+                        placeholder="Promo code"
+                        aria-label="Promo code"
+                        autoCapitalize="characters"
+                        autoComplete="off"
+                        maxLength={40}
+                        style={{ ...inputStyle, flex: 1, textTransform: 'uppercase' }}
+                      />
+                      <button type="button" onClick={() => applyPromo()} disabled={promoChecking} className="bkf-promo-btn">
+                        {promoChecking ? '…' : 'Apply'}
+                      </button>
+                    </div>
+                    {promoError && (
+                      <p style={{ fontSize: 12, color: 'var(--pink)', marginTop: 8 }}>
+                        {promoError}
+                        {!isMonthly && monthlyAvailable && promoError.includes('Monthly Pass') && (
+                          <button type="button" onClick={() => { setBookingKind('monthly'); applyPromo('monthly') }} style={{ ...linkBtnStyle, marginLeft: 8, fontSize: 12 }}>
+                            Switch to Monthly Pass (${monthlyPrice}) →
+                          </button>
+                        )}
+                      </p>
+                    )}
+                  </>
+                )}
+                <style>{`
+                  .bkf-promo{margin-top:12px;}
+                  .bkf-promo-ok{font-size:13px;color:var(--dark);font-weight:500;}
+                  .bkf-promo-btn{padding:0 20px;background:var(--dark);color:#fff;border:none;font-family:inherit;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;cursor:pointer;}
+                  .bkf-promo-btn:disabled{opacity:.6;cursor:default;}
+                `}</style>
+              </div>
+            )}
           </Section>
 
           <Section step={isChallenge ? 4 : 5} title="Payment">
@@ -673,7 +764,7 @@ export default function BookingFlow({ sessionsByClass, monthlyPrices, dropinPric
                   Your spot is only confirmed once payment succeeds.
                 </p>
                 <button type="button" onClick={() => handlePay()} disabled={!cardReady || paying} style={primaryBtnStyle}>
-                  {paying ? 'Processing…' : `Pay $${isChallenge ? challenge!.price : isMonthly ? monthlyPrice : session!.price}`}
+                  {paying ? 'Processing…' : `Pay $${payTotal}`}
                 </button>
                 <p className="mk-trust" style={{ textAlign: 'center' }}>{isChallenge ? `Full refund within ${CHALLENGE_REFUND_MINUTES} minutes · Transferable to a friend · Secure payment by Square` : TRUST_LINE}</p>
                 {showContactHelp && (

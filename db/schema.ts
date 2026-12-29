@@ -52,6 +52,7 @@ export const payments = pgTable("payments", {
   buyerEmail:       text("buyer_email"), // lowercased
   buyerPhone:       text("buyer_phone"), // digits only
   clientIp:         text("client_ip"),
+  promoCode:        text("promo_code"), // e.g. TOURIST20 — one use per person, see lib/promo.ts
   createdAt:        timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   updatedAt:        timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
 });

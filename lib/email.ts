@@ -167,6 +167,7 @@ export async function sendAdminMonthlyPassNotificationEmail(data: {
   classType: string;
   sessions: { date: string; startTime: string }[];
   amountCents: number;
+  promoCode?: string;
 }): Promise<void> {
   const resend = client();
   if (!resend || !ADMIN_EMAIL) return;
@@ -177,7 +178,7 @@ export async function sendAdminMonthlyPassNotificationEmail(data: {
     from: FROM,
     to: ADMIN_EMAIL,
     subject: `New Monthly Pass — ${data.firstName} ${data.lastName} · ${classLabel}`,
-    html: `<p><b>${escapeHtml(data.firstName)} ${escapeHtml(data.lastName)}</b> bought a <b>${classLabel} Monthly Pass</b> (${data.sessions.length} classes) — $${(data.amountCents / 100).toFixed(2)} paid.</p><p style="color:#666">${dateList}</p>`,
+    html: `<p><b>${escapeHtml(data.firstName)} ${escapeHtml(data.lastName)}</b> bought a <b>${classLabel} Monthly Pass</b> (${data.sessions.length} classes) — $${(data.amountCents / 100).toFixed(2)} paid${data.promoCode ? ` (promo ${escapeHtml(data.promoCode)})` : ""}.</p><p style="color:#666">${dateList}</p>`,
   }).catch(() => {});
 }
 
